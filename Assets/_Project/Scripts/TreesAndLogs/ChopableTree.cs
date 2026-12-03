@@ -65,7 +65,9 @@ namespace DeforestTheForest.TreesAndLogs
         public bool CanBeChopped => _state == TreeState.Standing || _state == TreeState.FallenForBucking;
 
         public event Action<ChopableTree> OnFelled;
+        public static event Action<ChopableTree> AnyTreeFelled;
         public event Action<ChopableTree> OnBucked;
+        public static event Action<ChopableTree> AnyTreeBucked;
 
         private void Awake()
         {
@@ -222,6 +224,7 @@ namespace DeforestTheForest.TreesAndLogs
 
             onTreeFelled?.Invoke();
             OnFelled?.Invoke(this);
+            AnyTreeFelled?.Invoke(this);
 
             StartCoroutine(WaitForFallSettleRoutine());
         }
@@ -297,6 +300,7 @@ namespace DeforestTheForest.TreesAndLogs
 
             onTreeBucked?.Invoke();
             OnBucked?.Invoke(this);
+            AnyTreeBucked?.Invoke(this);
 
             if (trunkPivot != null && trunkPivot != transform)
             {
