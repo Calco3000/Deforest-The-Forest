@@ -172,7 +172,7 @@ namespace DeforestTheForest.EditorTools
             if (cookie != null)
             {
                 sun.cookie = cookie;
-                sun.cookieSize2D = 80f;
+                sun.cookieSize2D = new Vector2(80f, 80f);
             }
 
             RenderSettings.sun = sun;
