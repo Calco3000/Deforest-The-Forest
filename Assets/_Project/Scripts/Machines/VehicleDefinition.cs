@@ -1,0 +1,63 @@
+using System;
+using UnityEngine;
+using DeforestTheForest.Core;
+
+namespace DeforestTheForest.Machines
+{
+    /// <summary>
+    /// Data-driven logging vehicle. Purchase cost uses the shared 1.45 vehicles/machines/bays growth factor.
+    /// </summary>
+    [CreateAssetMenu(menuName = "Deforest The Forest/Machines/Vehicle Definition", fileName = "VehicleDef_New")]
+    public class VehicleDefinition : ScriptableObject
+    {
+        [Header("Identity")]
+        [SerializeField] private string vehicleId = "pickup_truck";
+        [SerializeField] private string displayName = "Pickup Truck";
+        [TextArea(2, 4)]
+        [SerializeField] private string description = "Entry-level logging truck that hauls raw logs back to the depot.";
+        [SerializeField] private Sprite icon;
+
+        [Header("Continuous Scaling (No Prestige)")]
+        [SerializeField] private double basePurchaseCost = 100d;
+        [Tooltip("Vehicles share the 1.45 growth factor with machines and bays.")]
+        [SerializeField] private double costGrowthFactor = ProgressionFormulas.VehicleMachineBayGrowthFactor;
+
+        [Header("Work Loop")]
+        [Tooltip("Seconds spent in the Working state before returning to depot.")]
+        [Min(0.25f)]
+        [SerializeField] private float workDurationSeconds = 8f;
+        [Tooltip("Seconds spent unloading at the depot.")]
+        [Min(0.1f)]
+        [SerializeField] private float unloadDurationSeconds = 2f;
+        [Min(1)]
+        [SerializeField] private int cargoCapacity = 4;
+        [Min(0.5f)]
+        [SerializeField] private float moveSpeed = 6f;
+
+        [Header("Placement")]
+        [SerializeField] private GameObject vehiclePrefab;
+
+        public string VehicleId => vehicleId;
+        public string DisplayName => displayName;
+        public string Description => description;
+        public Sprite Icon => icon;
+        public double BasePurchaseCost => basePurchaseCost;
+        public double CostGrowthFactor => costGrowthFactor;
+        public float WorkDurationSeconds => workDurationSeconds;
+        public float UnloadDurationSeconds => unloadDurationSeconds;
+        public int CargoCapacity => cargoCapacity;
+        public float MoveSpeed => moveSpeed;
+        public GameObject VehiclePrefab => vehiclePrefab;
+
+        public double GetPurchaseCost(int ownedCount)
+        {
+            return Math.Ceiling(ProgressionFormulas.GetScaledCost(basePurchaseCost, costGrowthFactor, Math.Max(0, ownedCount)));
+        }
+
+        private void OnValidate()
+        {
+            if (basePurchaseCost < 1d) basePurchaseCost = 1d;
+            if (costGrowthFactor < 1d) costGrowthFactor = 1d;
+        }
+    }
+}

@@ -1,0 +1,258 @@
+using System;
+using UnityEngine;
+using DeforestTheForest.EconomyAndUpgrades;
+
+namespace DeforestTheForest.Player
+{
+    [RequireComponent(typeof(CharacterController))]
+    public class FirstPersonController : MonoBehaviour
+    {
+        [Header("References")]
+        [Tooltip("Child transform rotated vertically for mouse pitch.")]
+        [SerializeField] private Transform cameraPivot;
+        [Tooltip("Child of cameraPivot holding the Main Camera; receives chop/debark impulse feedback.")]
+        [SerializeField] private Transform cameraShakeTarget;
+        [SerializeField] private UpgradeManager upgradeManager;
+
+        [Header("Movement")]
+        [SerializeField] private float walkSpeed = 5f;
+        [SerializeField] private float sprintSpeed = 8.2f;
+        [SerializeField] private float jumpHeight = 1.25f;
+        [SerializeField] private float gravity = -20f;
+
+        [Header("Mouse Look")]
+        [SerializeField] private float mouseSensitivity = 2.0f;
+        [SerializeField] private float minPitch = -80f;
+        [SerializeField] private float maxPitch = 80f;
+        [SerializeField] private bool lockCursorOnStart = true;
+
+        [Header("Stamina")]
+        [SerializeField] private float baseMaxStamina = 100f;
+        [SerializeField] private float sprintStaminaCostPerSecond = 22f;
+        [SerializeField] private float staminaRegenPerSecond = 18f;
+        [SerializeField] private float staminaRegenDelay = 1.1f;
+        [SerializeField] private float minStaminaToStartSprint = 12f;
+
+        [Header("Camera Impulse")]
+        [SerializeField] private float impulseReturnSpeed = 14f;
+
+        private CharacterController _controller;
+        private float _pitch;
+        private float _verticalVelocity;
+        private float _currentStamina;
+        private float _staminaRegenTimer;
+        private bool _isSprinting;
+        private bool _isMoving;
+        private bool _isInputLocked;
+
+        private Vector3 _impulsePosOffset;
+        private Vector3 _impulseRotOffset;
+        private float _shakeTimer;
+        private float _shakeIntensity;
+
+        public bool IsInputLocked => _isInputLocked;
+        public bool IsMoving => _isMoving;
+        public bool IsSprinting => _isSprinting;
+        public float CurrentStamina => _currentStamina;
+        public float MaxStamina => baseMaxStamina + (upgradeManager != null ? upgradeManager.CurrentStats.MaxStaminaBonus : 0f);
+        public float StaminaNormalized => MaxStamina > 0f ? Mathf.Clamp01(_currentStamina / MaxStamina) : 1f;
+
+        public event Action<float> OnStaminaChanged;
+
+        private void Awake()
+        {
+            _controller = GetComponent<CharacterController>();
+            _currentStamina = MaxStamina;
+        }
+
+        private void Start()
+        {
+            if (lockCursorOnStart)
+            {
+                SetInputLocked(false);
+            }
+
+            OnStaminaChanged?.Invoke(StaminaNormalized);
+        }
+
+        private void Update()
+        {
+            UpdateCameraImpulse();
+
+            if (_isInputLocked)
+            {
+                _isMoving = false;
+                _isSprinting = false;
+                UpdateStaminaRegen();
+                return;
+            }
+
+            HandleMouseLook();
+            HandleMovement();
+            UpdateStaminaRegen();
+        }
+
+        public void SetInputLocked(bool locked)
+        {
+            _isInputLocked = locked;
+            Cursor.lockState = locked ? CursorLockMode.None : CursorLockMode.Locked;
+            Cursor.visible = locked;
+        }
+
+        public bool HasStamina(float amount)
+        {
+            return _currentStamina >= amount;
+        }
+
+        public bool TryConsumeStamina(float amount)
+        {
+            if (amount <= 0f)
+            {
+                return true;
+            }
+
+            if (_currentStamina < amount)
+            {
+                return false;
+            }
+
+            _currentStamina = Mathf.Max(0f, _currentStamina - amount);
+            _staminaRegenTimer = staminaRegenDelay;
+            OnStaminaChanged?.Invoke(StaminaNormalized);
+            return true;
+        }
+
+        public void AddCameraImpulse(float intensity, float duration = 0.12f)
+        {
+            float clamped = Mathf.Max(0f, intensity);
+            _impulsePosOffset += new Vector3(
+                UnityEngine.Random.Range(-0.4f, 0.4f),
+                -0.6f,
+                -0.5f) * clamped;
+            _impulseRotOffset += new Vector3(
+                clamped * 22f,
+                UnityEngine.Random.Range(-1f, 1f) * clamped * 14f,
+                UnityEngine.Random.Range(-1f, 1f) * clamped * 12f);
+
+            _shakeIntensity = Mathf.Max(_shakeIntensity, clamped);
+            _shakeTimer = Mathf.Max(_shakeTimer, duration);
+        }
+
+        private void HandleMouseLook()
+        {
+            float mouseX = Input.GetAxis("Mouse X") * mouseSensitivity;
+            float mouseY = Input.GetAxis("Mouse Y") * mouseSensitivity;
+
+            transform.Rotate(Vector3.up * mouseX);
+
+            if (cameraPivot != null)
+            {
+                _pitch = Mathf.Clamp(_pitch - mouseY, minPitch, maxPitch);
+                cameraPivot.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
+            }
+        }
+
+        private void HandleMovement()
+        {
+            float inputX = Input.GetAxisRaw("Horizontal");
+            float inputZ = Input.GetAxisRaw("Vertical");
+
+            Vector3 moveDir = (transform.right * inputX + transform.forward * inputZ);
+            if (moveDir.sqrMagnitude > 1f)
+            {
+                moveDir.Normalize();
+            }
+
+            _isMoving = moveDir.sqrMagnitude > 0.01f;
+
+            bool wantsSprint = Input.GetKey(KeyCode.LeftShift) && _isMoving && inputZ > 0f;
+            if (wantsSprint && (_isSprinting ? _currentStamina > 0.5f : _currentStamina >= minStaminaToStartSprint))
+            {
+                _isSprinting = true;
+                _currentStamina = Mathf.Max(0f, _currentStamina - sprintStaminaCostPerSecond * Time.deltaTime);
+                _staminaRegenTimer = staminaRegenDelay;
+                OnStaminaChanged?.Invoke(StaminaNormalized);
+            }
+            else
+            {
+                _isSprinting = false;
+            }
+
+            float moveSpeedMult = upgradeManager != null ? upgradeManager.CurrentStats.MoveSpeedMultiplier : 1f;
+            float targetSpeed = (_isSprinting ? sprintSpeed : walkSpeed) * moveSpeedMult;
+
+            if (_controller.isGrounded)
+            {
+                if (_verticalVelocity < 0f)
+                {
+                    _verticalVelocity = -2f;
+                }
+
+                if (Input.GetButtonDown("Jump"))
+                {
+                    _verticalVelocity = Mathf.Sqrt(jumpHeight * -2f * gravity);
+                }
+            }
+
+            _verticalVelocity += gravity * Time.deltaTime;
+
+            Vector3 velocity = moveDir * targetSpeed;
+            velocity.y = _verticalVelocity;
+            _controller.Move(velocity * Time.deltaTime);
+        }
+
+        private void UpdateStaminaRegen()
+        {
+            float maxStamina = MaxStamina;
+            if (_currentStamina > maxStamina)
+            {
+                _currentStamina = maxStamina;
+                OnStaminaChanged?.Invoke(StaminaNormalized);
+                return;
+            }
+
+            if (_isSprinting)
+            {
+                return;
+            }
+
+            if (_staminaRegenTimer > 0f)
+            {
+                _staminaRegenTimer -= Time.deltaTime;
+                return;
+            }
+
+            if (_currentStamina < maxStamina)
+            {
+                _currentStamina = Mathf.Min(maxStamina, _currentStamina + staminaRegenPerSecond * Time.deltaTime);
+                OnStaminaChanged?.Invoke(StaminaNormalized);
+            }
+        }
+
+        private void UpdateCameraImpulse()
+        {
+            if (cameraShakeTarget == null)
+            {
+                return;
+            }
+
+            float dt = Time.deltaTime;
+            _impulsePosOffset = Vector3.Lerp(_impulsePosOffset, Vector3.zero, impulseReturnSpeed * dt);
+            _impulseRotOffset = Vector3.Lerp(_impulseRotOffset, Vector3.zero, impulseReturnSpeed * dt);
+
+            Vector3 microShake = Vector3.zero;
+            if (_shakeTimer > 0f)
+            {
+                _shakeTimer -= dt;
+                microShake = UnityEngine.Random.insideUnitSphere * (_shakeIntensity * 0.15f);
+            }
+            else
+            {
+                _shakeIntensity = 0f;
+            }
+
+            cameraShakeTarget.localPosition = _impulsePosOffset + microShake;
+            cameraShakeTarget.localRotation = Quaternion.Euler(_impulseRotOffset);
+        }
+    }
+}
