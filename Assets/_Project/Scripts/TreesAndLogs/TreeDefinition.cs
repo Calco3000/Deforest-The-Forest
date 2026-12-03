@@ -3,12 +3,23 @@ using DeforestTheForest.Audio;
 
 namespace DeforestTheForest.TreesAndLogs
 {
+    /// <summary>Progression species for Step 1 data coverage (Oak → Pine → Redwood → Ironwood).</summary>
+    public enum TreeSpeciesTier
+    {
+        Oak = 1,
+        Pine = 2,
+        Redwood = 3,
+        Ironwood = 4
+    }
+
     [CreateAssetMenu(menuName = "Deforest The Forest/Trees/Tree Definition", fileName = "TreeDef_New")]
     public class TreeDefinition : ScriptableObject
     {
         [Header("Identity")]
         [SerializeField] private string treeId = "jungle_cedar";
         [SerializeField] private string displayName = "Jungle Cedar";
+        [Tooltip("Progression tier for catalog species (Oak=1 … Ironwood=4). 0 = unassigned / legacy.")]
+        [SerializeField] private int speciesTier;
         [Tooltip("Minimum ToolDefinition.ToolTier required to chop this tree.")]
         [Min(1)]
         [SerializeField] private int requiredToolTier = 1;
@@ -59,6 +70,7 @@ namespace DeforestTheForest.TreesAndLogs
 
         public string TreeId => treeId;
         public string DisplayName => displayName;
+        public int SpeciesTier => speciesTier;
         public int RequiredToolTier => requiredToolTier;
         public float MaxHealth => maxHealth;
         public float BuckingHealthPerCut => buckingHealthPerCut;
@@ -83,10 +95,40 @@ namespace DeforestTheForest.TreesAndLogs
         public AudioCueDefinition DebarkScrapeCue => debarkScrapeCue;
         public AudioCueDefinition DebarkCompleteCue => debarkCompleteCue;
 
+        /// <summary>
+        /// Applies catalog seed values (Oak/Pine/Redwood/Ironwood). Used by editor tooling.
+        /// </summary>
+        public void ApplySeed(
+            string id,
+            string name,
+            TreeSpeciesTier tier,
+            int toolTier,
+            float health,
+            float buckingPerCut,
+            int segments,
+            float debarkWork,
+            double logValue,
+            float debarkedMultiplier,
+            double scrapValue)
+        {
+            treeId = id;
+            displayName = name;
+            speciesTier = (int)tier;
+            requiredToolTier = toolTier;
+            maxHealth = health;
+            buckingHealthPerCut = buckingPerCut;
+            logSegmentCount = segments;
+            debarkWorkRequired = debarkWork;
+            baseLogValue = logValue;
+            debarkedValueMultiplier = debarkedMultiplier;
+            barkScrapValue = scrapValue;
+        }
+
         private void OnValidate()
         {
             if (baseLogValue < 1d) baseLogValue = 1d;
             if (barkScrapValue < 0d) barkScrapValue = 0d;
+            if (speciesTier < 0) speciesTier = 0;
         }
     }
 }

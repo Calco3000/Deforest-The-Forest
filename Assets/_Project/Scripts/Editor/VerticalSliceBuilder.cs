@@ -9,6 +9,7 @@ using UnityEngine.UI;
 using DeforestTheForest.Audio;
 using DeforestTheForest.Core;
 using DeforestTheForest.EconomyAndUpgrades;
+using DeforestTheForest.Machines;
 using DeforestTheForest.Player;
 using DeforestTheForest.Tools;
 using DeforestTheForest.TreesAndLogs;
@@ -126,6 +127,7 @@ namespace DeforestTheForest.EditorTools
             string[] folders =
             {
                 Root + "/Data", Root + "/Data/Audio", Root + "/Data/Tools", Root + "/Data/Trees", Root + "/Data/Upgrades",
+                Root + "/Data/Machines", Root + "/Data/Vehicles", Root + "/Data/Recipes",
                 Root + "/Materials", Root + "/Prefabs", Root + "/Prefabs/Tools", Root + "/Prefabs/TreesAndLogs", Root + "/Prefabs/UI",
                 Root + "/Scenes"
             };
@@ -271,10 +273,69 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "cameraImpulseStrength", 0.04f);
             });
 
-            Upgrades.Add(MakeUpgrade("UpgradeDef_ChopDamage", "chop_damage", "Sharper Axe Edge", "+25% chop damage per level.", UpgradeStatType.ChopDamage, 0.25f, 25d, 1.35d));
-            Upgrades.Add(MakeUpgrade("UpgradeDef_DebarkSpeed", "debark_speed", "Honed Spud Blade", "+25% debarking speed per level.", UpgradeStatType.DebarkSpeed, 0.25f, 35d, 1.35d));
-            Upgrades.Add(MakeUpgrade("UpgradeDef_SwingSpeed", "swing_speed", "Lumberjack Rhythm", "+15% swing speed per level.", UpgradeStatType.SwingSpeed, 0.15f, 40d, 1.40d));
-            Upgrades.Add(MakeUpgrade("UpgradeDef_LogValue", "log_value", "Timber Market Ties", "+20% sale value per level.", UpgradeStatType.LogValueMultiplier, 0.20f, 60d, 1.45d));
+            Upgrades.Add(MakeUpgrade("UpgradeDef_ChopDamage", "chop_damage", "Sharper Axe Edge", "+25% chop damage per level.", UpgradeStatType.ChopDamage, 0.25f, 25d, ProgressionFormulas.StatsGrowthFactor));
+            Upgrades.Add(MakeUpgrade("UpgradeDef_DebarkSpeed", "debark_speed", "Honed Spud Blade", "+25% debarking speed per level.", UpgradeStatType.DebarkSpeed, 0.25f, 35d, ProgressionFormulas.StatsGrowthFactor));
+            Upgrades.Add(MakeUpgrade("UpgradeDef_SwingSpeed", "swing_speed", "Lumberjack Rhythm", "+15% swing speed per level.", UpgradeStatType.SwingSpeed, 0.15f, 40d, ProgressionFormulas.StatsGrowthFactor));
+            Upgrades.Add(MakeUpgrade("UpgradeDef_LogValue", "log_value", "Timber Market Ties", "+20% sale value per level.", UpgradeStatType.LogValueMultiplier, 0.20f, 60d, ProgressionFormulas.StatsGrowthFactor));
+
+            CreateStep1CatalogAssets();
+        }
+
+        private static void CreateStep1CatalogAssets()
+        {
+            for (int i = 0; i < GameDataCatalog.Trees.Length; i++)
+            {
+                GameDataCatalog.TreeSeed seed = GameDataCatalog.Trees[i];
+                GetAsset<TreeDefinition>("Data/Trees/TreeDef_" + seed.DisplayName, so =>
+                {
+                    Set(so, "treeId", seed.TreeId);
+                    Set(so, "displayName", seed.DisplayName);
+                    Set(so, "speciesTier", (int)seed.Tier);
+                    Set(so, "requiredToolTier", seed.RequiredToolTier);
+                    Set(so, "maxHealth", seed.MaxHealth);
+                    Set(so, "buckingHealthPerCut", seed.BuckingHealthPerCut);
+                    Set(so, "logSegmentCount", seed.LogSegmentCount);
+                    Set(so, "logLength", 2.2f);
+                    Set(so, "debarkWorkRequired", seed.DebarkWorkRequired);
+                    Set(so, "baseLogValue", seed.BaseLogValue);
+                    Set(so, "debarkedValueMultiplier", seed.DebarkedValueMultiplier);
+                    Set(so, "barkScrapValue", seed.BarkScrapValue);
+                });
+            }
+
+            for (int i = 0; i < GameDataCatalog.Vehicles.Length; i++)
+            {
+                GameDataCatalog.VehicleSeed seed = GameDataCatalog.Vehicles[i];
+                string file = "VehicleDef_" + seed.DisplayName.Replace(' ', '_');
+                GetAsset<VehicleDefinition>("Data/Vehicles/" + file, so =>
+                {
+                    Set(so, "vehicleId", seed.VehicleId);
+                    Set(so, "displayName", seed.DisplayName);
+                    Set(so, "description", seed.Description);
+                    Set(so, "basePurchaseCost", seed.BasePurchaseCost);
+                    Set(so, "costGrowthFactor", ProgressionFormulas.VehicleMachineBayGrowthFactor);
+                    Set(so, "workDurationSeconds", seed.WorkDurationSeconds);
+                    Set(so, "unloadDurationSeconds", seed.UnloadDurationSeconds);
+                    Set(so, "cargoCapacity", seed.CargoCapacity);
+                    Set(so, "moveSpeed", seed.MoveSpeed);
+                });
+            }
+
+            for (int i = 0; i < GameDataCatalog.Recipes.Length; i++)
+            {
+                GameDataCatalog.RecipeSeed seed = GameDataCatalog.Recipes[i];
+                string file = "RecipeDef_" + seed.DisplayName.Replace(' ', '_').Replace('-', '_');
+                GetAsset<RecipeDefinition>("Data/Recipes/" + file, so =>
+                {
+                    Set(so, "recipeId", seed.RecipeId);
+                    Set(so, "displayName", seed.DisplayName);
+                    Set(so, "description", seed.Description);
+                    Set(so, "craftTimeSeconds", seed.CraftTimeSeconds);
+                    Set(so, "inputKind", (int)seed.InputKind);
+                    Set(so, "inputAmount", seed.InputAmount);
+                    Set(so, "outputValue", seed.OutputValue);
+                });
+            }
         }
 
         private static UpgradeDefinition MakeUpgrade(string file, string id, string title, string description, UpgradeStatType stat, float effect, double baseCost, double growth)
@@ -441,6 +502,8 @@ namespace DeforestTheForest.EditorTools
             GameObject managers = new GameObject("GameManagers");
             EconomyManager economy = managers.AddComponent<EconomyManager>();
             UpgradeManager upgrades = managers.AddComponent<UpgradeManager>();
+            SaveSystem saveSystem = managers.AddComponent<SaveSystem>();
+            GameManager gameManager = managers.AddComponent<GameManager>();
             AudioEventListener audioListener = managers.AddComponent<AudioEventListener>();
             SalePopupSpawner popups = managers.AddComponent<SalePopupSpawner>();
             Apply(economy, so => Set(so, "audioChannel", _channel));
@@ -449,6 +512,12 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "economyManager", economy);
                 SetArray(so, "availableUpgrades", Upgrades.ToArray());
                 Set(so, "audioChannel", _channel);
+            });
+            Apply(gameManager, so =>
+            {
+                Set(so, "economyManager", economy);
+                Set(so, "saveSystem", saveSystem);
+                Set(so, "startingLevel", 1);
             });
             Apply(audioListener, so => Set(so, "audioChannel", _channel));
             Apply(popups, so =>

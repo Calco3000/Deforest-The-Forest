@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using DeforestTheForest.Audio;
+using DeforestTheForest.Core;
 
 namespace DeforestTheForest.Machines
 {
@@ -10,7 +11,9 @@ namespace DeforestTheForest.Machines
         Sawmill = 1,
         Conveyor = 2,
         AutoHarvester = 3,
-        WoodChipper = 4
+        WoodChipper = 4,
+        /// <summary>Processing / unload bay slot (uses 1.45 cost growth with vehicles/machines).</summary>
+        Bay = 5
     }
 
     [CreateAssetMenu(menuName = "Deforest The Forest/Machines/Machine Definition", fileName = "MachineDef_New")]
@@ -26,7 +29,8 @@ namespace DeforestTheForest.Machines
 
         [Header("Continuous Scaling (No Prestige)")]
         [SerializeField] private double basePurchaseCost = 150d;
-        [SerializeField] private double costGrowthFactor = 1.45d;
+        [Tooltip("Vehicles/machines/bays use 1.45: cost = baseCost * growthFactor^ownedCount.")]
+        [SerializeField] private double costGrowthFactor = ProgressionFormulas.VehicleMachineBayGrowthFactor;
         [Min(0.25f)]
         [SerializeField] private float baseCycleSeconds = 4f;
         [Min(1f)]
@@ -57,7 +61,7 @@ namespace DeforestTheForest.Machines
 
         public double GetPurchaseCost(int ownedCount)
         {
-            return Math.Ceiling(basePurchaseCost * Math.Pow(costGrowthFactor, Math.Max(0, ownedCount)));
+            return Math.Ceiling(ProgressionFormulas.GetScaledCost(basePurchaseCost, costGrowthFactor, Math.Max(0, ownedCount)));
         }
 
         private void OnValidate()

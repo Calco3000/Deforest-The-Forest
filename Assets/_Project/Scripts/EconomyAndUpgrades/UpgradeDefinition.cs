@@ -26,8 +26,8 @@ namespace DeforestTheForest.EconomyAndUpgrades
         [Min(0)]
         [SerializeField] private int maxLevel = 0;
         [SerializeField] private double baseCost = 25d;
-        [Tooltip("Exponential multiplier per level: cost = ceil((baseCost + linearCostIncrement * level) * growth^level).")]
-        [SerializeField] private double costGrowthFactor = 1.35d;
+        [Tooltip("Stat upgrades use 1.15 growth. cost = ceil((baseCost + linearCostIncrement * level) * growth^level).")]
+        [SerializeField] private double costGrowthFactor = ProgressionFormulas.StatsGrowthFactor;
         [SerializeField] private double linearCostIncrement = 0d;
 
         [Header("Optional Prerequisite")]

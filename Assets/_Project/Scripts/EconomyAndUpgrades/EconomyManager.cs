@@ -101,6 +101,17 @@ namespace DeforestTheForest.EconomyAndUpgrades
             return true;
         }
 
+        /// <summary>
+        /// Restores currency totals from an offline save without playing earn/spend cues.
+        /// </summary>
+        public void ApplyLoadedState(double currentMoney, double lifetimeEarned, int totalItemsSold)
+        {
+            _currentMoney = Math.Max(0d, currentMoney);
+            _lifetimeEarned = Math.Max(0d, lifetimeEarned);
+            _totalItemsSold = Math.Max(0, totalItemsSold);
+            NotifyBalanceChanged(0d);
+        }
+
         private void NotifyBalanceChanged(double delta)
         {
             onMoneyChanged?.Invoke(_currentMoney);
