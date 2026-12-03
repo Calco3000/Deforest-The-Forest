@@ -8,7 +8,7 @@ namespace DeforestTheForest.EditorTools
     internal static class JungleEnvironmentBuilder
     {
         public const string TerrainObjectName = "JungleTerrain";
-        public const string SceneStamp = "JungleBuild_v2";
+        public const string SceneStamp = "JungleBuild_v3";
         private const string MeshFolder = VerticalSliceBuilder.Root + "/Prefabs/Environment/Meshes";
 
         private const string ArtRoot = VerticalSliceBuilder.Root + "/Art";
@@ -18,18 +18,18 @@ namespace DeforestTheForest.EditorTools
         private const string TerrainDataPath = VerticalSliceBuilder.Root + "/Data/Terrain/JungleTerrainData.asset";
         private const string SkyboxPath = VerticalSliceBuilder.Root + "/Materials/Mat_RainforestSky.mat";
 
-        private const float TerrainSize = 300f;
-        private const float TerrainHeight = 100f;
-        private const float BaseOffset = 30f;
+        private const float TerrainSize = 1400f;
+        private const float TerrainHeight = 160f;
+        private const float BaseOffset = 40f;
         private const int HeightmapResolution = 513;
         private const int AlphamapResolution = 256;
 
         private const float ClearingFlatRadius = 28f;
-        private const float ClearingBlendRadius = 70f;
+        private const float ClearingBlendRadius = 78f;
         private static readonly Vector2 ClearingCenter = new Vector2(3f, -6f);
 
-        private const int UndergrowthTarget = 3200;
-        private const float UndergrowthRadius = 115f;
+        private const int UndergrowthTarget = 3600;
+        private const float UndergrowthRadius = 175f;
 
         private static Material _leafDeep, _leafMid, _leafBright, _leafDark;
         private static Material _bark, _barkDark, _woodInner, _dirt, _shroomRed, _shroomTan, _rock;
@@ -149,10 +149,16 @@ namespace DeforestTheForest.EditorTools
             terrainObject.transform.position = new Vector3(-TerrainSize * 0.5f, -BaseOffset, -TerrainSize * 0.5f);
 
             _terrain = terrainObject.GetComponent<Terrain>();
-            _terrain.treeDistance = 350f;
             _terrain.drawInstanced = true;
-            _terrain.heightmapPixelError = 6f;
+            _terrain.heightmapPixelError = 8f;
+            _terrain.basemapDistance = 260f;
+            _terrain.treeDistance = 340f;
+            _terrain.treeBillboardDistance = 150f;
+            _terrain.treeCrossFadeLength = 20f;
+            _terrain.treeMaximumFullLODCount = 50;
         }
+
+        public static Terrain ActiveTerrain => _terrain;
 
         public static void ApplyAtmosphere(Light sun)
         {
@@ -166,14 +172,14 @@ namespace DeforestTheForest.EditorTools
             if (cookie != null)
             {
                 sun.cookie = cookie;
-                sun.cookieSize = 22f;
+                sun.cookieSize2D = 80f;
             }
 
             RenderSettings.sun = sun;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogColor = new Color(0.26f, 0.34f, 0.30f);
-            RenderSettings.fogDensity = 0.018f;
+            RenderSettings.fogDensity = 0.0042f;
 
             RenderSettings.ambientMode = AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = new Color(0.24f, 0.33f, 0.29f);
@@ -410,7 +416,7 @@ namespace DeforestTheForest.EditorTools
 
             System.Random random = new System.Random(1337);
             List<TreeInstance> instances = new List<TreeInstance>();
-            const float spacing = 6.5f;
+            const float spacing = 12f;
             int cells = Mathf.FloorToInt(TerrainSize / spacing);
 
             for (int cz = 0; cz < cells; cz++)
@@ -456,6 +462,7 @@ namespace DeforestTheForest.EditorTools
             }
 
             data.SetTreeInstances(instances.ToArray(), true);
+            Debug.Log($"[Deforest] Jungle terrain is {TerrainSize:0} m across with {instances.Count} background trees.");
         }
 
         private static TerrainLayer MakeLayer(string assetName, string textureId, float tileSize, float smoothness)
@@ -796,16 +803,18 @@ namespace DeforestTheForest.EditorTools
 
         private static float HeightMeters(float wx, float wz)
         {
-            float broad = Noise(wx, wz, 1f / 140f, 4, 11f);
-            float ridge = 1f - Mathf.Abs(2f * Noise(wx, wz, 1f / 60f, 3, 37f) - 1f);
-            float height = (broad - 0.5f) * 70f + ridge * 7f - 3.5f;
+            float broad = Noise(wx, wz, 1f / 320f, 4, 11f);
+            float mid = Noise(wx, wz, 1f / 90f, 3, 19f);
+            float ridge = 1f - Mathf.Abs(2f * Noise(wx, wz, 1f / 55f, 3, 37f) - 1f);
+            float height = (broad - 0.5f) * 96f + (mid - 0.5f) * 18f + ridge * 10f;
 
             float distance = Vector2.Distance(new Vector2(wx, wz), ClearingCenter);
             float blend = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(ClearingFlatRadius, ClearingBlendRadius, distance));
             height *= blend;
 
             float edge = Mathf.Max(Mathf.Abs(wx), Mathf.Abs(wz));
-            height += Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(95f, 146f, edge)) * 32f;
+            float rim = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(TerrainSize * 0.46f, TerrainSize * 0.5f - 6f, edge));
+            height += rim * 42f;
             return height;
         }
 
