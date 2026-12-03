@@ -4,7 +4,7 @@ The fastest path to a playable vertical slice is one menu item. The manual refer
 
 ## Step 1: Run the builder
 
-1. Open the repository folder in **Unity 6.6 (`6000.6.11f1`)**: Unity Hub -> `Add -> Add project from disk` (the repo root contains `ProjectSettings/` and `Packages/`). Unity 6.6 is the target version; the first import takes a while and generates `.meta` files, `ProjectSettings/ProjectSettings.asset` and `Packages/packages-lock.json`. Commit those afterwards.
+1. Open the repository folder in **Unity 6.6 (`6000.6.11f1`)**: Unity Hub -> `Add -> Add project from disk` (the repo root contains `ProjectSettings/` and `Packages/`). Unity 6.6 is the target version; the first import takes a while and generates `.meta` files, `ProjectSettings/ProjectSettings.asset` and `Packages/packages-lock.json`. Commit those afterwards. `Packages/manifest.json` enables the built-in Terrain and Terrain Physics modules (`com.unity.modules.terrain`, `com.unity.modules.terrainphysics`) plus audio, UI, particles, animation and physics. Let the package import finish before entering Play Mode, otherwise Unity deletes the Terrain and TerrainCollider.
 2. If you have not used TextMeshPro in this project yet, run `Window -> TextMeshPro -> Import TMP Essential Resources` (the builder aborts with a clear error otherwise).
 3. Input: nothing to configure. `Packages/manifest.json` references `com.unity.inputsystem`, and all gameplay input goes through `Scripts/Core/GameInput.cs`, which works with Active Input Handling set to **Input System Package (New)**, **Both** or **Input Manager (Old)**. If Unity asks to enable the new input backend and restart after the package import, accept. The builder only aborts if neither backend is active.
 4. Run **`Tools -> Deforest -> Build Vertical Slice`**.
@@ -28,9 +28,9 @@ All serialized references are assigned automatically, and the scene is added to 
 
 ### Re-running and resetting
 
-- The builder is idempotent: every layer, asset, prefab and the scene is skipped if it already exists, so re-running never duplicates anything. The console reports how many items were newly created.
-- A `VerticalSlice` scene without a `JungleTerrain` object (built by an older version of the builder) is deleted and rebuilt automatically; the old `Tree_JungleCedar` / `Tree_Mahogany` prefabs are removed. To regenerate the terrain, delete `Assets/_Project/Data/Terrain/JungleTerrainData.asset` and `VerticalSlice.unity`, then run the menu item.
-- Existing assets are never overwritten, so your tweaks to the data assets and prefabs survive a re-run. To regenerate something, delete that asset (for the scene, delete `VerticalSlice.unity`) and run the menu item again. Deleting a prefab or data asset the scene already references requires deleting the scene too.
+- The builder does not duplicate layers, data assets or prefabs. It always refreshes the environment prefabs (`ChopVisual_*`, `BgTree_*`, `Prop_*`, `Stump_stump_round`), the `ChopTree_*` prefabs and `JungleTerrainData`, so a second run picks up tree, stump and terrain fixes. The console reports how many items were newly created.
+- A `VerticalSlice` scene without a `JungleBuild_v2` object is deleted and rebuilt automatically. Run `Tools -> Deforest -> Build Vertical Slice` once after pulling; do not delete assets by hand first. Later runs leave that scene in place.
+- Tools, logs, upgrades and other data assets are left as they are if they already exist. To regenerate one of those, delete that asset and run the menu item again. Deleting a prefab or data asset the scene already references requires deleting the scene too.
 - Asset and scene creation is not covered by `Ctrl+Z`. To revert, delete `Assets/_Project/{Data,Materials,Prefabs,Scenes}` and remove the five layers.
 
 ## What the builder cannot do (manual steps)

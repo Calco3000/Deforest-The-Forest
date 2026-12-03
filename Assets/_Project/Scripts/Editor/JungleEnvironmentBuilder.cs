@@ -1,13 +1,13 @@
 using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
-using UnityEngine.Rendering;
-
 namespace DeforestTheForest.EditorTools
 {
     internal static class JungleEnvironmentBuilder
     {
         public const string TerrainObjectName = "JungleTerrain";
+        public const string SceneStamp = "JungleBuild_v2";
+        private const string MeshFolder = VerticalSliceBuilder.Root + "/Prefabs/Environment/Meshes";
 
         private const string ArtRoot = VerticalSliceBuilder.Root + "/Art";
         private const string ModelFolder = ArtRoot + "/Models/Kenney/";
@@ -32,9 +32,6 @@ namespace DeforestTheForest.EditorTools
         private static Material _leafDeep, _leafMid, _leafBright, _leafDark;
         private static Material _bark, _barkDark, _woodInner, _dirt, _shroomRed, _shroomTan, _rock;
         private static Terrain _terrain;
-
-        public static Material LeafDeep => _leafDeep;
-        public static Material LeafMid => _leafMid;
 
         private struct TreeSpec
         {
@@ -76,9 +73,54 @@ namespace DeforestTheForest.EditorTools
             ConfigureTexture(CookiePath, TextureImporterType.Cookie);
         }
 
-        public static GameObject GetChopTreeVisual(string model, Material leaf)
+        public static Material TrunkBark => _bark;
+
+        public static void RebuildEnvironmentPrefabs()
         {
-            return VerticalSliceBuilder.GetPrefab("Environment/ChopVisual_" + model, () => BuildWrapper("ChopVisual_" + model, model, leaf, ColliderKind.None));
+            TreeSpec[] trees = BuildTreeSpecs();
+            for (int i = 0; i < trees.Length; i++)
+            {
+                TreeSpec spec = trees[i];
+                string name = "BgTree_" + spec.Model;
+                VerticalSliceBuilder.SavePrefab("Environment/" + name, () => BuildWrapper(name, spec.Model, spec.Leaf, ColliderKind.TrunkCapsule));
+            }
+
+            PropSpec[] props = BuildPropSpecs();
+            for (int i = 0; i < props.Length; i++)
+            {
+                PropSpec spec = props[i];
+                ColliderKind kind = spec.Solid ? ColliderKind.Box : ColliderKind.None;
+                string name = "Prop_" + spec.Model;
+                VerticalSliceBuilder.SavePrefab("Environment/" + name, () => BuildWrapper(name, spec.Model, spec.Leaf, kind));
+            }
+
+            VerticalSliceBuilder.SavePrefab("Environment/ChopVisual_tree_default", () => BuildWrapper("ChopVisual_tree_default", "tree_default", _leafMid, ColliderKind.None));
+            VerticalSliceBuilder.SavePrefab("Environment/ChopVisual_tree_oak", () => BuildWrapper("ChopVisual_tree_oak", "tree_oak", _leafDeep, ColliderKind.None));
+            VerticalSliceBuilder.SavePrefab("Environment/Stump_stump_round", () => BuildWrapper("Stump_stump_round", "stump_round", _leafMid, ColliderKind.None));
+        }
+
+        public static GameObject LoadEnvironmentPrefab(string prefabName)
+        {
+            string path = $"{VerticalSliceBuilder.Root}/Prefabs/Environment/{prefabName}.prefab";
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            if (prefab == null)
+            {
+                Debug.LogError($"[Deforest] Missing environment prefab {path}. Run Build Vertical Slice again.");
+            }
+
+            return prefab;
+        }
+
+        public static void RefreshTerrainAsset()
+        {
+            TerrainData data = AssetDatabase.LoadAssetAtPath<TerrainData>(TerrainDataPath);
+            if (data == null)
+            {
+                data = new TerrainData();
+                AssetDatabase.CreateAsset(data, TerrainDataPath);
+            }
+
+            WriteTerrainContents(data);
         }
 
         public static float GroundY(float x, float z)
@@ -96,7 +138,8 @@ namespace DeforestTheForest.EditorTools
             TerrainData data = AssetDatabase.LoadAssetAtPath<TerrainData>(TerrainDataPath);
             if (data == null)
             {
-                data = CreateTerrainData();
+                RefreshTerrainAsset();
+                data = AssetDatabase.LoadAssetAtPath<TerrainData>(TerrainDataPath);
             }
 
             GameObject terrainObject = Terrain.CreateTerrainGameObject(data);
@@ -157,9 +200,7 @@ namespace DeforestTheForest.EditorTools
             for (int i = 0; i < props.Length; i++)
             {
                 PropSpec spec = props[i];
-                ColliderKind kind = spec.Solid ? ColliderKind.Box : ColliderKind.None;
-                string wrapperName = "Prop_" + spec.Model;
-                wrappers[i] = VerticalSliceBuilder.GetPrefab("Environment/" + wrapperName, () => BuildWrapper(wrapperName, spec.Model, spec.Leaf, kind));
+                wrappers[i] = LoadEnvironmentPrefab("Prop_" + spec.Model);
                 totalWeight += spec.Weight;
             }
 
@@ -205,6 +246,11 @@ namespace DeforestTheForest.EditorTools
                 float wide = Mathf.Lerp(0.85f, 1.25f, (float)random.NextDouble());
                 float yaw = (float)random.NextDouble() * 360f;
                 float tilt = spec.Upright ? 0f : Mathf.Lerp(-6f, 6f, (float)random.NextDouble());
+
+                if (wrappers[index] == null)
+                {
+                    continue;
+                }
 
                 GameObject instance = Object.Instantiate(wrappers[index], root.transform);
                 instance.name = spec.Model;
@@ -276,11 +322,8 @@ namespace DeforestTheForest.EditorTools
             return props.Length - 1;
         }
 
-        private static TerrainData CreateTerrainData()
+        private static void WriteTerrainContents(TerrainData data)
         {
-            TerrainData data = new TerrainData();
-            AssetDatabase.CreateAsset(data, TerrainDataPath);
-
             data.heightmapResolution = HeightmapResolution;
             data.size = new Vector3(TerrainSize, TerrainHeight, TerrainSize);
 
@@ -313,7 +356,6 @@ namespace DeforestTheForest.EditorTools
 
             EditorUtility.SetDirty(data);
             AssetDatabase.SaveAssets();
-            return data;
         }
 
         private static float[,,] BuildSplatmap(TerrainData data)
@@ -357,9 +399,8 @@ namespace DeforestTheForest.EditorTools
             TreePrototype[] prototypes = new TreePrototype[specs.Length];
             for (int i = 0; i < specs.Length; i++)
             {
-                TreeSpec spec = specs[i];
-                string wrapperName = "BgTree_" + spec.Model;
-                GameObject wrapper = VerticalSliceBuilder.GetPrefab("Environment/" + wrapperName, () => BuildWrapper(wrapperName, spec.Model, spec.Leaf, ColliderKind.TrunkCapsule));
+                string wrapperName = "BgTree_" + specs[i].Model;
+                GameObject wrapper = LoadEnvironmentPrefab(wrapperName);
                 prototypes[i] = new TreePrototype { prefab = wrapper, bendFactor = 0f };
             }
 
@@ -440,25 +481,106 @@ namespace DeforestTheForest.EditorTools
         private static GameObject BuildWrapper(string wrapperName, string model, Material leaf, ColliderKind collider)
         {
             GameObject root = new GameObject(wrapperName);
-            GameObject source = AssetDatabase.LoadAssetAtPath<GameObject>(ModelFolder + model + ".fbx");
+            string modelPath = ModelFolder + model + ".fbx";
+            if (collider == ColliderKind.TrunkCapsule)
+            {
+                EnsureModelReadable(modelPath);
+            }
+
+            GameObject source = AssetDatabase.LoadAssetAtPath<GameObject>(modelPath);
             if (source == null)
             {
-                Debug.LogError($"[Deforest] Missing model {ModelFolder}{model}.fbx");
+                Debug.LogError($"[Deforest] Missing model {modelPath}");
                 return root;
             }
 
             GameObject visual = (GameObject)PrefabUtility.InstantiatePrefab(source, root.transform);
-            Renderer[] renderers = visual.GetComponentsInChildren<Renderer>();
-            Bounds bounds = renderers.Length > 0 ? renderers[0].bounds : new Bounds(Vector3.zero, Vector3.one);
-            for (int i = 1; i < renderers.Length; i++)
+            Bounds grounded = GroundVisual(visual);
+            RemapRenderers(visual, leaf);
+
+            if (collider == ColliderKind.TrunkCapsule)
             {
-                bounds.Encapsulate(renderers[i].bounds);
+                BakeOntoRoot(root, visual, wrapperName);
+                CapsuleCollider capsule = root.AddComponent<CapsuleCollider>();
+                capsule.direction = 1;
+                capsule.radius = 0.035f;
+                capsule.height = 1f;
+                capsule.center = new Vector3(0f, 0.5f, 0f);
+            }
+            else if (collider == ColliderKind.Box)
+            {
+                BoxCollider box = root.AddComponent<BoxCollider>();
+                box.center = grounded.center;
+                box.size = grounded.size;
             }
 
-            float scale = 1f / Mathf.Max(0.0001f, bounds.size.y);
-            visual.transform.localScale = visual.transform.localScale * scale;
-            visual.transform.localPosition = new Vector3(-bounds.center.x * scale, -bounds.min.y * scale, -bounds.center.z * scale);
+            return root;
+        }
 
+        private static Bounds GroundVisual(GameObject visual)
+        {
+            Bounds bounds = MeasureMeshBounds(visual);
+            float factor = 1f / Mathf.Max(0.0001f, bounds.size.y);
+            visual.transform.localScale = Vector3.Scale(visual.transform.localScale, new Vector3(factor, factor, factor));
+
+            bounds = MeasureMeshBounds(visual);
+            visual.transform.position += new Vector3(-bounds.center.x, -bounds.min.y, -bounds.center.z);
+
+            bounds = MeasureMeshBounds(visual);
+            if (Mathf.Abs(bounds.min.y) > 0.001f || Mathf.Abs(bounds.center.x) > 0.001f || Mathf.Abs(bounds.center.z) > 0.001f)
+            {
+                visual.transform.position += new Vector3(-bounds.center.x, -bounds.min.y, -bounds.center.z);
+                bounds = MeasureMeshBounds(visual);
+            }
+
+            if (Mathf.Abs(bounds.min.y) > 0.01f)
+            {
+                Debug.LogWarning($"[Deforest] {visual.name} base is still at y={bounds.min.y:0.000} after grounding.");
+            }
+
+            return bounds;
+        }
+
+        private static Bounds MeasureMeshBounds(GameObject root)
+        {
+            bool any = false;
+            Bounds total = new Bounds(Vector3.zero, Vector3.one);
+            MeshFilter[] filters = root.GetComponentsInChildren<MeshFilter>();
+            for (int i = 0; i < filters.Length; i++)
+            {
+                Mesh mesh = filters[i].sharedMesh;
+                if (mesh == null)
+                {
+                    continue;
+                }
+
+                Vector3 min = mesh.bounds.min;
+                Vector3 max = mesh.bounds.max;
+                for (int c = 0; c < 8; c++)
+                {
+                    Vector3 corner = new Vector3(
+                        (c & 1) == 0 ? min.x : max.x,
+                        (c & 2) == 0 ? min.y : max.y,
+                        (c & 4) == 0 ? min.z : max.z);
+                    Vector3 world = filters[i].transform.TransformPoint(corner);
+                    if (!any)
+                    {
+                        total = new Bounds(world, Vector3.zero);
+                        any = true;
+                    }
+                    else
+                    {
+                        total.Encapsulate(world);
+                    }
+                }
+            }
+
+            return total;
+        }
+
+        private static void RemapRenderers(GameObject visual, Material leaf)
+        {
+            Renderer[] renderers = visual.GetComponentsInChildren<Renderer>();
             for (int i = 0; i < renderers.Length; i++)
             {
                 Material[] materials = renderers[i].sharedMaterials;
@@ -469,23 +591,109 @@ namespace DeforestTheForest.EditorTools
 
                 renderers[i].sharedMaterials = materials;
             }
+        }
 
-            if (collider == ColliderKind.TrunkCapsule)
+        private static void BakeOntoRoot(GameObject root, GameObject visual, string assetName)
+        {
+            MeshFilter[] filters = visual.GetComponentsInChildren<MeshFilter>();
+            List<CombineInstance> combines = new List<CombineInstance>();
+            List<Material> materials = new List<Material>();
+            for (int i = 0; i < filters.Length; i++)
             {
-                CapsuleCollider capsule = root.AddComponent<CapsuleCollider>();
-                capsule.direction = 1;
-                capsule.radius = 0.035f;
-                capsule.height = 1f;
-                capsule.center = new Vector3(0f, 0.5f, 0f);
-            }
-            else if (collider == ColliderKind.Box)
-            {
-                BoxCollider box = root.AddComponent<BoxCollider>();
-                box.center = new Vector3(0f, 0.5f, 0f);
-                box.size = new Vector3(bounds.size.x * scale, 1f, bounds.size.z * scale);
+                Mesh mesh = filters[i].sharedMesh;
+                if (mesh == null)
+                {
+                    continue;
+                }
+
+                MeshRenderer sourceRenderer = filters[i].GetComponent<MeshRenderer>();
+                Material[] shared = sourceRenderer != null ? sourceRenderer.sharedMaterials : System.Array.Empty<Material>();
+                Matrix4x4 matrix = filters[i].transform.localToWorldMatrix;
+                int subCount = Mathf.Max(1, mesh.subMeshCount);
+                for (int s = 0; s < subCount; s++)
+                {
+                    combines.Add(new CombineInstance
+                    {
+                        mesh = mesh,
+                        subMeshIndex = Mathf.Min(s, mesh.subMeshCount - 1),
+                        transform = matrix
+                    });
+                    materials.Add(s < shared.Length && shared[s] != null ? shared[s] : _bark);
+                }
             }
 
-            return root;
+            if (combines.Count == 0)
+            {
+                Debug.LogError($"[Deforest] {assetName} has no mesh to place on the prefab root.");
+                return;
+            }
+
+            Mesh baked = new Mesh { name = assetName };
+            baked.CombineMeshes(combines.ToArray(), false, true);
+            baked = SaveMeshAsset(baked, assetName);
+
+            if (PrefabUtility.IsPartOfPrefabInstance(visual))
+            {
+                PrefabUtility.UnpackPrefabInstance(visual, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            }
+
+            Object.DestroyImmediate(visual);
+
+            MeshFilter filter = root.AddComponent<MeshFilter>();
+            filter.sharedMesh = baked;
+            MeshRenderer renderer = root.AddComponent<MeshRenderer>();
+            renderer.sharedMaterials = materials.ToArray();
+        }
+
+        private static Mesh SaveMeshAsset(Mesh baked, string assetName)
+        {
+            if (!AssetDatabase.IsValidFolder(MeshFolder))
+            {
+                AssetDatabase.CreateFolder(VerticalSliceBuilder.Root + "/Prefabs/Environment", "Meshes");
+            }
+
+            string path = MeshFolder + "/" + assetName + ".asset";
+            Mesh existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (existing == null)
+            {
+                AssetDatabase.CreateAsset(baked, path);
+                return baked;
+            }
+
+            existing.Clear();
+            existing.name = assetName;
+            existing.indexFormat = baked.indexFormat;
+            existing.vertices = baked.vertices;
+            existing.normals = baked.normals;
+            existing.tangents = baked.tangents;
+            existing.uv = baked.uv;
+            existing.colors = baked.colors;
+            existing.subMeshCount = baked.subMeshCount;
+            for (int s = 0; s < baked.subMeshCount; s++)
+            {
+                existing.SetTriangles(baked.GetTriangles(s), s);
+            }
+
+            existing.RecalculateBounds();
+            EditorUtility.SetDirty(existing);
+            Object.DestroyImmediate(baked);
+            return existing;
+        }
+
+        private static void EnsureModelReadable(string modelPath)
+        {
+            ModelImporter importer = AssetImporter.GetAtPath(modelPath) as ModelImporter;
+            if (importer == null)
+            {
+                Debug.LogWarning($"[Deforest] Model importer not found: {modelPath}");
+                return;
+            }
+
+            if (!importer.isReadable)
+            {
+                importer.isReadable = true;
+                importer.SaveAndReimport();
+            }
         }
 
         private static Material MapMaterial(string sourceName, Material leaf)
