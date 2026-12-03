@@ -171,7 +171,11 @@ namespace DeforestTheForest.Tools
                 return;
             }
 
-            Ray ray = new Ray(cameraTransform.position, cameraTransform.forward);
+            Vector3 aim = cameraTransform.forward;
+            Vector3 origin = playerController != null
+                ? playerController.transform.position + Vector3.up * 1.35f + aim * 0.45f
+                : cameraTransform.position;
+            Ray ray = new Ray(origin, aim);
             bool hitSomething = Physics.Raycast(ray, out RaycastHit hit, tool.HitRange, toolHitMask, QueryTriggerInteraction.Ignore);
 
             if (!hitSomething && tool.HitSphereRadius > 0f)

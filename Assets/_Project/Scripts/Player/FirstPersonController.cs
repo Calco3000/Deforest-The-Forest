@@ -40,6 +40,8 @@ namespace DeforestTheForest.Player
         private CharacterController _controller;
         private float _pitch;
         private float _verticalVelocity;
+        private Vector3 _planarVelocity;
+        private float _bobPhase;
         private float _currentStamina;
         private float _staminaRegenTimer;
         private bool _isSprinting;
@@ -84,6 +86,7 @@ namespace DeforestTheForest.Player
             {
                 _isMoving = false;
                 _isSprinting = false;
+                _planarVelocity = Vector3.MoveTowards(_planarVelocity, Vector3.zero, 20f * Time.deltaTime);
                 UpdateStaminaRegen();
                 return;
             }
@@ -183,6 +186,10 @@ namespace DeforestTheForest.Player
 
             float moveSpeedMult = upgradeManager != null ? upgradeManager.CurrentStats.MoveSpeedMultiplier : 1f;
             float targetSpeed = (_isSprinting ? sprintSpeed : walkSpeed) * moveSpeedMult;
+            float accel = _isMoving ? (_isSprinting ? 16f : 12f) : 20f;
+            Vector3 targetPlanar = moveDir * targetSpeed;
+            _planarVelocity = Vector3.MoveTowards(_planarVelocity, targetPlanar, accel * Time.deltaTime);
+            _isMoving = _planarVelocity.sqrMagnitude > 0.08f;
 
             if (_controller.isGrounded)
             {
@@ -199,7 +206,7 @@ namespace DeforestTheForest.Player
 
             _verticalVelocity += gravity * Time.deltaTime;
 
-            Vector3 velocity = moveDir * targetSpeed;
+            Vector3 velocity = _planarVelocity;
             velocity.y = _verticalVelocity;
             _controller.Move(velocity * Time.deltaTime);
         }
@@ -254,7 +261,16 @@ namespace DeforestTheForest.Player
                 _shakeIntensity = 0f;
             }
 
-            cameraShakeTarget.localPosition = _impulsePosOffset + microShake;
+            Vector3 bob = Vector3.zero;
+            if (_isMoving && _controller != null && _controller.isGrounded)
+            {
+                float freq = _isSprinting ? 11.5f : 8.2f;
+                _bobPhase += freq * dt;
+                float amp = _isSprinting ? 0.045f : 0.03f;
+                bob = new Vector3(Mathf.Cos(_bobPhase * 0.5f) * amp * 0.6f, Mathf.Abs(Mathf.Sin(_bobPhase)) * amp, 0f);
+            }
+
+            cameraShakeTarget.localPosition = _impulsePosOffset + microShake + bob;
             cameraShakeTarget.localRotation = Quaternion.Euler(_impulseRotOffset);
         }
     }
