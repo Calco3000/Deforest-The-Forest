@@ -1,0 +1,115 @@
+# Deforest the Forest — System Architecture
+
+## Overview
+
+**Deforest the Forest** is a 3D first-person incremental/tycoon jungle logging game built in Unity with **continuous linear/exponential progression (no prestige)**. The core loop—**Fell Tree -> Buck into Logs -> Debark -> Carry & Sell -> Upgrade Tools & Automation**—is built around decoupled interfaces, data-driven ScriptableObjects, and event-driven UI/audio so two teammates can work in parallel and expand seamlessly into automation machines and rare jungle biomes.
+
+## Target Unity Version & Assumptions
+
+- **Unity Version:** Unity 2022.3 LTS or Unity 6 (`6000.0+`). Rigidbody velocity access uses `#if UNITY_6000_0_OR_NEWER` (`linearVelocity` vs `velocity`) for warning-free compilation across both versions.
+- **UI Package:** **TextMeshPro** (`TMPro`) + `UnityEngine.UI`.
+- **Input Handling:** Standard `UnityEngine.Input` (`Project Settings -> Player -> Active Input Handling` set to **Both** or **Input Manager (Old)**). Input polling is isolated inside `FirstPersonController`, `PlayerInteractionController`, `ToolController`, and `UpgradeMenuUI` to make an optional future move to the Unity Input System straightforward.
+
+---
+
+## Recommended Unity Folder Structure
+
+```text
+Assets/
+└── _Project/
+    ├── Audio/
+    │   ├── Ambience/              # Jungle ambience loops (canopy breeze, birds, insects)
+    │   └── SFX/                   # Chop hits, creaks, falls, bark scrapes, coins
+    ├── Data/                      # ScriptableObject definitions
+    │   ├── Audio/                 # AudioEventChannel + AudioCueDefinitions
+    │   ├── Machines/              # MachineDefinition assets
+    │   ├── Tools/                 # ToolDefinition assets
+    │   ├── Trees/                 # TreeDefinition assets
+    │   └── Upgrades/              # UpgradeDefinition assets
+    ├── Materials/                 # Bark, debarked wood, sell pad, terrain materials
+    ├── Models/                    # 3D meshes (trees, logs, tools, machines)
+    ├── Prefabs/
+    │   ├── Core/                  # Player, GameManagers, SellZone
+    │   ├── Machines/              # AutoDebarker, Conveyors, Sawmill
+    │   ├── Tools/                 # First-person tool view-models
+    │   ├── TreesAndLogs/          # Tree_<Species>, Log_<Species>, BarkScrap
+    │   ├── UI/                    # HUDCanvas, UpgradeRowUI, WorldSpaceFeedbackText
+    │   └── VFX/                   # Wood chips, bark peel, sale sparkles
+    ├── Scenes/
+    │   ├── MainJungle.unity       # Main game level
+    │   └── Sandbox_Systems.unity  # Isolated systems test scene
+    └── Scripts/
+        ├── Audio/                 # DeforestTheForest.Audio
+        ├── Core/                  # DeforestTheForest.Core
+        ├── EconomyAndUpgrades/    # DeforestTheForest.EconomyAndUpgrades
+        ├── Machines/              # DeforestTheForest.Machines
+        ├── Player/                # DeforestTheForest.Player
+        ├── Tools/                 # DeforestTheForest.Tools
+        ├── TreesAndLogs/          # DeforestTheForest.TreesAndLogs
+        └── UI/                    # DeforestTheForest.UI
+```
+
+---
+
+## Namespace Dependency Graph
+
+All namespaces form a strict **Directed Acyclic Graph (DAG)** with zero circular dependencies:
+
+```text
+DeforestTheForest.Core         (InteractionInterfaces, ToolHitInfo, PlayerStatModifiers, CurrencyFormatter)
+DeforestTheForest.Audio        (AudioCueDefinition, AudioEventChannel, AudioEventListener)
+        ▲
+        ├── DeforestTheForest.TreesAndLogs        (TreeDefinition, ChopableTree, LogPiece, BarkScrap)
+        ├── DeforestTheForest.EconomyAndUpgrades  (UpgradeDefinition, EconomyManager, UpgradeManager, SellZone)
+        │        ▲
+        │        ├── DeforestTheForest.Machines   (MachineDefinition, IMachine, MachineBase, AutoDebarkerMachine)
+        │        ├── DeforestTheForest.Player     (FirstPersonController, PlayerInteractionController,
+        │        │                                 PlayerCarryController, FirstPersonToolRig)
+        │        │        ▲
+        │        └── DeforestTheForest.Tools      (ToolDefinition, ToolController)
+        │                 ▲
+        └─────────── DeforestTheForest.UI         (GameplayHudController, UpgradeMenuUI, UpgradeRowUI,
+                                                   WorldSpaceFeedbackText, SalePopupSpawner)
+```
+
+---
+
+## Subsystems & Script Responsibilities
+
+### 1. `DeforestTheForest.Core`
+- **`InteractionInterfaces.cs`**: Defines `IInteractable`, `IHoldable`, `ICarryHandler`, `IChoppable`, `IDebarkable`, and `ISellable` so gameplay actors communicate through contracts instead of tight concrete coupling.
+- **`ToolHitInfo.cs`**: Defines `ToolCategory` (`Axe`, `Debarker`, `Saw`) and `ToolHitInfo` hit payload passed from `ToolController` to targets.
+- **`PlayerStatModifiers.cs`**: Defines `UpgradeStatType`, `StatSnapshot` (aggregated multipliers/bonuses), and `IStatProvider`.
+- **`CurrencyFormatter.cs`**: Formats `double` currency cleanly (`$0`, `$45`, `$1.25K`, `$3.40M`, `$12.5B`, `$1.20T`) for continuous non-prestige scaling without integer overflow.
+
+### 2. `DeforestTheForest.TreesAndLogs`
+- **`TreeDefinition`** (ScriptableObject): Configures wood species stats (HP, required tool tier, bucking work, segment count/length, debark work, base value, debarked value multiplier, bark scrap value, prefabs, materials, VFX, and audio cues).
+- **`ChopableTree`**: State machine (`Standing -> Falling -> FallenForBucking -> Bucked`). Handles directional hit sway, VFX/audio feedback, unlocking the trunk's `Rigidbody` to topple away from the player, settling detection, and bucking into physical `LogPiece` instances at explicit `buckCutPoints` or evenly spaced along the trunk axis.
+- **`LogPiece`**: Physical `Rigidbody` log implementing `IHoldable`, `IDebarkable`, and `ISellable`. Tracks `0..1` debark progress, spawns bark peel VFX, swaps bark material to debarked wood on completion, optionally drops `BarkScrap`, and calculates sale value with debarked bonus + upgrade multipliers.
+- **`BarkScrap`**: Lightweight `IHoldable` + `ISellable` scrap spawned when a `TreeDefinition` specifies `barkScrapPrefab`.
+
+### 3. `DeforestTheForest.Player` & `DeforestTheForest.Tools`
+- **`FirstPersonController`**: `CharacterController` locomotion, jumping, stamina-gated sprinting, mouse look, cursor/input lock for menus, and decaying camera impulse/shake feedback on hits.
+- **`FirstPersonToolRig`**: Manages the held view-model prefab, idle/walk bobbing, smooth lowering while carrying a log, and swing animation triggers (supports an `Animator` or built-in procedural swing curve fallback).
+- **`PlayerCarryController`**: Implements `ICarryHandler` to attach/detach `IHoldable` objects cleanly at `holdAnchor`, hiding the tool rig while carrying and applying weight-scaled drop/toss velocity.
+- **`PlayerInteractionController`**: Center-screen focus raycaster tracking `IInteractable`, `IChoppable`, and `IDebarkable`, dispatching `[E]` interact/drop and `[RMB]` toss without same-frame double triggers.
+- **`ToolDefinition`** (ScriptableObject) & **`ToolController`**: Tool inventory/switching (`1–9` and scroll wheel), stamina & swing cooldown gating, hit delay timing, raycast/spherecast dispatch applying `UpgradeManager.CurrentStats` (damage, swing speed, crit chance/multiplier, debark speed), and camera/audio hit feedback.
+
+### 4. `DeforestTheForest.EconomyAndUpgrades`
+- **`UpgradeDefinition`** (ScriptableObject): Continuous linear/exponential cost curve (`ceil((baseCost + linearCostIncrement * level) * costGrowthFactor^level)`), optional `maxLevel` (`0` = unlimited), and optional prerequisites.
+- **`EconomyManager`**: Authoritative `double` wallet with `OnMoneyChanged` and `OnSaleFeedback` events plus audio cues.
+- **`UpgradeManager`**: Tracks purchased levels, enforces prerequisites and affordability, recomputes `StatSnapshot`, and notifies listeners via `OnStatsChanged` and `OnUpgradePurchased`.
+- **`SellZone`**: Trigger zone that sells any `ISellable` dropped/tossed inside (protecting held logs unless `sellHeldItems` is enabled), awards multiplied currency, and triggers VFX, audio, and floating sale feedback.
+
+### 5. `DeforestTheForest.Machines` & `DeforestTheForest.Audio`
+- **`MachineDefinition`**, **`IMachine`**, **`MachineBase`**, **`AutoDebarkerMachine`**: Extensible foundation for Milestone 2 automation (`AutoDebarker`, `Sawmill`, `Conveyor`, `AutoHarvester`, `WoodChipper`) scaled by `StatSnapshot.MachineSpeedMultiplier`.
+- **`AudioCueDefinition`**, **`AudioEventChannel`**, **`AudioEventListener`**: Decoupled ScriptableObject audio bus backed by a pooled 2D/3D `AudioSource` runner and optional looping jungle ambience source.
+
+### 6. `DeforestTheForest.UI` (Diegetic & HUD Plan)
+- **`GameplayHudController`**: Event-driven money readout, stamina fill, active tool badge, crosshair target highlight, dual-line prompts (`[E]` pickup/drop, `[LMB]` chop/buck/debark + tool-switch hints), live debark progress bar, and sale toast.
+- **`UpgradeMenuUI`** & **`UpgradeRowUI`**: Toggleable (`[Tab]` / `[B]`) upgrade shop that locks player look/movement and dynamically refreshes costs, levels, prerequisites, and button interactability.
+- **`WorldSpaceFeedbackText`** & **`SalePopupSpawner`**: Diegetic camera-facing floating `+$XX` popups spawned above the `SellZone` on every sale.
+
+---
+
+For exact Inspector fields, Layers, Prefab hierarchies, and scene wiring, see [Unity Setup Guide](UnitySetupGuide.md).
