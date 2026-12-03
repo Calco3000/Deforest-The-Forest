@@ -2,6 +2,12 @@
 
 A 3D first-person incremental/tycoon jungle logging game built in Unity (continuous linear/exponential progression, no prestige).
 
+## Quick Start
+
+1. Open the project in Unity 2022.3 LTS or Unity 6 (import TMP Essential Resources; set Active Input Handling to **Both**).
+2. Run **`Tools -> Deforest -> Build Vertical Slice`** to generate the layers, data assets, prefabs and a fully wired `VerticalSlice` scene.
+3. Press Play.
+
 ## Core Gameplay Loop
 
 1. **Fell** standing jungle trees with your axe (with hit sway, camera punch, and physics toppling).
@@ -21,9 +27,10 @@ A 3D first-person incremental/tycoon jungle logging game built in Unity (continu
   - `Machines/` (`DeforestTheForest.Machines`) — `MachineDefinition`, `IMachine`, `MachineBase`, `AutoDebarkerMachine`
   - `UI/` (`DeforestTheForest.UI`) — HUD prompts/bars, toggleable Upgrade Menu, floating world-space sale feedback
   - `Audio/` (`DeforestTheForest.Audio`) — `AudioCueDefinition`, `AudioEventChannel`, pooled `AudioEventListener`
+  - `Editor/` (`DeforestTheForest.EditorTools`) — `VerticalSliceBuilder`, the `Tools/Deforest/Build Vertical Slice` menu item
 - `Docs/` — Architecture and Editor setup documentation.
 
 ## Documentation
 
 - [System Architecture](Docs/Architecture.md) — Folder layout, namespace dependency graph, ScriptableObjects, events/interfaces, and UI design.
-- [Unity Editor Setup Guide](Docs/UnitySetupGuide.md) — Step-by-step Layers, ScriptableObjects, Prefabs, Inspector wiring, and controls.
+- [Unity Editor Setup Guide](Docs/UnitySetupGuide.md) — Builder menu item first, then the manual reference for Layers, ScriptableObjects, Prefabs, Inspector wiring, and controls.

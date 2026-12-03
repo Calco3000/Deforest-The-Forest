@@ -1,32 +1,64 @@
-# Deforest the Forest — Unity Editor Setup Guide
+# Deforest the Forest - Unity Editor Setup Guide
 
-This guide walks through configuring Unity, creating the initial ScriptableObjects and Prefabs, and wiring a playable vertical-slice scene matching the exact `[SerializeField]` names in `Assets/_Project/Scripts/`.
+The fastest path to a playable vertical slice is one menu item. The manual reference further down is only needed if you want to understand, customise or rebuild a piece by hand.
 
-## Prerequisites
+## Step 1: Run the builder
 
-1. **Unity Version:** Unity 2022.3 LTS or Unity 6 (`6000.0+`).
-2. **TextMeshPro:** Run `Window -> TextMeshPro -> Import TMP Essential Resources` (required in Unity 2022.3 LTS; bundled with `com.unity.ugui` in Unity 6).
-3. **Input Handling:** Open `Edit -> Project Settings -> Player -> Other Settings -> Active Input Handling` and select **Both** (recommended) or **Input Manager (Old)**.
+1. Open the project in Unity 2022.3 LTS or Unity 6 (tested target: `6000.6.11f1`, Windows).
+2. If you have not used TextMeshPro in this project yet, run `Window -> TextMeshPro -> Import TMP Essential Resources` (the builder aborts with a clear error otherwise).
+3. Open `Edit -> Project Settings -> Player -> Other Settings -> Active Input Handling` and choose **Both** (or **Input Manager (Old)**), then let Unity restart. The runtime scripts use the legacy `UnityEngine.Input` API; the builder warns if it is not enabled.
+4. Run **`Tools -> Deforest -> Build Vertical Slice`**.
+5. Open `Assets/_Project/Scenes/VerticalSlice.unity` (the builder leaves it open) and press **Play**.
+
+Play loop: fell a tree with the axe, buck the trunk into logs, switch to the spud (`2`) and debark a log, carry it (`E`) into the yellow sell pad, then press `Tab` and buy an upgrade.
+
+### What the builder creates (only when missing)
+
+| Output | Location |
+| --- | --- |
+| Layers `Player`, `Tree`, `Log`, `Interactable`, `SellZone` (first free user layers, by name) | `ProjectSettings/TagManager.asset` |
+| Audio event channel, 2 tree definitions (Jungle Cedar, Mahogany), Starter Axe, Debarking Spud, 4 upgrades | `Assets/_Project/Data/` |
+| Placeholder materials (created with the render pipeline's default lit shader) | `Assets/_Project/Materials/` |
+| `Log`, `BarkScrap`, `Tree_JungleCedar`, `Tree_Mahogany`, tool view-models, `UpgradeRowUI`, `WorldSpaceFeedbackText` | `Assets/_Project/Prefabs/` |
+| `VerticalSlice` scene: ground, light, `GameManagers`, `SellZone`, `Player` (camera, tool rig, all controllers), `HUDCanvas` with TMP text and upgrade menu, `EventSystem`, 8 trees | `Assets/_Project/Scenes/` |
+
+All serialized references are assigned automatically, and the scene is added to Build Settings.
+
+### Re-running and resetting
+
+- The builder is idempotent: every layer, asset, prefab and the scene is skipped if it already exists, so re-running never duplicates anything. The console reports how many items were newly created.
+- Existing assets are never overwritten, so your tweaks to the data assets and prefabs survive a re-run. To regenerate something, delete that asset (for the scene, delete `VerticalSlice.unity`) and run the menu item again. Deleting a prefab or data asset the scene already references requires deleting the scene too.
+- Asset and scene creation is not covered by `Ctrl+Z`. To revert, delete `Assets/_Project/{Data,Materials,Prefabs,Scenes}` and remove the five layers.
+
+## What the builder cannot do (manual steps)
+
+- **Active Input Handling** (above): Unity only applies this after an Editor restart, so it stays manual.
+- **TMP Essential Resources** import (above).
+- **Layer slots:** if all user layers 8-31 are already taken, the builder warns and falls back to `Default` for that layer. Free a slot in `Project Settings -> Tags and Layers` and delete the generated prefabs and scene to rebuild.
+- **Art and audio:** meshes are primitives, audio cues are empty (all audio slots are null-safe). Create `AudioCueDefinition` assets (`Create -> Deforest The Forest -> Audio -> Audio Cue`) and assign them to the data assets when clips exist.
+- **Tags:** only the built-in `Player` and `MainCamera` tags are used; nothing to add.
 
 ---
 
-## Step 1: Configure Layers & Tags
+# Manual reference
 
-Open `Edit -> Project Settings -> Tags and Layers` and add these User Layers:
+Use this section to rebuild or extend pieces by hand. Field names match the `[SerializeField]` names in `Assets/_Project/Scripts/`.
 
-| Layer Index | Layer Name | Used By |
-| --- | --- | --- |
-| 6 | `Player` | Player root & CharacterController |
-| 7 | `Tree` | Tree root & `TrunkPivot` |
-| 8 | `Log` | `LogPiece` & `BarkScrap` prefabs |
-| 9 | `Interactable` | Machines, terminals, future world buttons |
-| 10 | `SellZone` | `SellZone` trigger volume |
+## Layers
 
-Ensure the Player's `Main Camera` keeps the built-in `MainCamera` tag (used by `WorldSpaceFeedbackText`).
+User layers start at index 8; the builder assigns the next free slot by name, so indices may differ per project. Scripts reference layers only through the `LayerMask` fields below.
 
----
+| Layer Name | Used By |
+| --- | --- |
+| `Player` | Player root and CharacterController |
+| `Tree` | Tree root and `TrunkPivot` |
+| `Log` | `LogPiece` and `BarkScrap` prefabs |
+| `Interactable` | Machines, terminals, future world buttons |
+| `SellZone` | `SellZone` trigger volume |
 
-## Step 2: Create ScriptableObject Assets (`Assets/_Project/Data/`)
+`PlayerInteractionController.interactionLayerMask` = `Default | Tree | Log | Interactable`; `ToolController.toolHitMask` = `Default | Tree | Log`. Exclude `Player` and `SellZone` from both. Keep the Player camera on the built-in `MainCamera` tag.
+
+## Create ScriptableObject Assets (`Assets/_Project/Data/`)
 
 Right-click in the Project window -> **Create -> Deforest The Forest -> ...**
 
@@ -44,7 +76,7 @@ Right-click in the Project window -> **Create -> Deforest The Forest -> ...**
   - `debarkWorkRequired`: `30` | `baseLogValue`: `15` | `debarkedValueMultiplier`: `1.8` | `barkScrapValue`: `4`
   - `toppleForce`: `8` | `toppleTorque`: `18`
   - `barkMaterial`: brown bark material | `debarkedWoodMaterial`: smooth pale wood material
-  - `logPiecePrefab`: assign `Log_JungleCedar.prefab` after Step 3A
+  - `logPiecePrefab`: assign `Log.prefab` after building the Log prefab
 
 ### 3. Tool Definitions (`Assets/_Project/Data/Tools/`)
 - Menu: `Deforest The Forest/Tools/Tool Definition`
@@ -69,10 +101,10 @@ Right-click in the Project window -> **Create -> Deforest The Forest -> ...**
 
 ---
 
-## Step 3: Build Prefabs (`Assets/_Project/Prefabs/`)
+## Build Prefabs (`Assets/_Project/Prefabs/`)
 
-### A. `Log_JungleCedar.prefab`
-1. Create root `Log_JungleCedar` on Layer `Log` with a child Cylinder mesh scaled `(0.45, 1.0, 0.45)`.
+### A. `Log.prefab`
+1. Create root `Log` on Layer `Log` with a child Cylinder mesh scaled `(0.45, 1.0, 0.45)`.
 2. Add `Rigidbody` (`Mass = 12`, `Collision Detection = Continuous`) and `CapsuleCollider`.
 3. Add `LogPiece` and assign:
    - `treeDefinition`: `TreeDef_JungleCedar`
@@ -140,7 +172,7 @@ Wire component fields:
 
 ---
 
-## Step 4: Scene Wiring (`Scenes/MainJungle.unity`)
+## Scene Wiring (`Scenes/VerticalSlice.unity`)
 
 1. Create Terrain/Ground (`Default` layer) and Directional Light.
 2. Create empty GameObject **`GameManagers`** with:
