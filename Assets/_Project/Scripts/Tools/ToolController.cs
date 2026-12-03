@@ -1,0 +1,278 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using DeforestTheForest.Audio;
+using DeforestTheForest.Core;
+using DeforestTheForest.EconomyAndUpgrades;
+using DeforestTheForest.Player;
+
+namespace DeforestTheForest.Tools
+{
+    public class ToolController : MonoBehaviour
+    {
+        [Header("Tools")]
+        [Tooltip("Initial unlocked tools in slot order (e.g. Slot 1 = Starter Axe, Slot 2 = Debarking Spud).")]
+        [SerializeField] private List<ToolDefinition> unlockedTools = new List<ToolDefinition>();
+
+        [Header("References")]
+        [SerializeField] private Transform cameraTransform;
+        [SerializeField] private LayerMask toolHitMask = ~0;
+        [SerializeField] private FirstPersonToolRig toolRig;
+        [SerializeField] private FirstPersonController playerController;
+        [SerializeField] private PlayerCarryController carryController;
+        [SerializeField] private UpgradeManager upgradeManager;
+
+        [Header("Audio")]
+        [SerializeField] private AudioEventChannel audioChannel;
+
+        [Header("Input")]
+        [SerializeField] private int useMouseButton = 0;
+        [SerializeField] private bool allowHoldToSwing = true;
+
+        private int _activeToolIndex = -1;
+        private float _cooldownTimer;
+        private bool _isSwinging;
+
+        public ToolDefinition ActiveTool => (_activeToolIndex >= 0 && _activeToolIndex < unlockedTools.Count)
+            ? unlockedTools[_activeToolIndex]
+            : null;
+        public int ActiveToolIndex => _activeToolIndex;
+        public IReadOnlyList<ToolDefinition> UnlockedTools => unlockedTools;
+        public bool IsSwinging => _isSwinging;
+
+        public event Action<ToolDefinition, int> OnToolEquipped;
+        public event Action<ToolDefinition, bool> OnToolHit;
+
+        private void Start()
+        {
+            if (unlockedTools.Count > 0)
+            {
+                EquipTool(0);
+            }
+        }
+
+        private void Update()
+        {
+            if (_cooldownTimer > 0f)
+            {
+                _cooldownTimer -= Time.deltaTime;
+            }
+
+            if (playerController != null && playerController.IsInputLocked)
+            {
+                return;
+            }
+
+            HandleToolSwitchInput();
+
+            if (carryController != null && carryController.IsCarrying)
+            {
+                return;
+            }
+
+            bool wantsUse = allowHoldToSwing
+                ? Input.GetMouseButton(useMouseButton)
+                : Input.GetMouseButtonDown(useMouseButton);
+
+            if (wantsUse)
+            {
+                TryUseActiveTool();
+            }
+        }
+
+        public void EquipTool(int index)
+        {
+            if (index < 0 || index >= unlockedTools.Count)
+            {
+                return;
+            }
+
+            if (index == _activeToolIndex || _isSwinging)
+            {
+                return;
+            }
+
+            _activeToolIndex = index;
+            ToolDefinition tool = ActiveTool;
+
+            if (toolRig != null && tool != null)
+            {
+                toolRig.EquipViewModel(tool.ViewModelPrefab);
+            }
+
+            OnToolEquipped?.Invoke(tool, _activeToolIndex);
+        }
+
+        public void UnlockTool(ToolDefinition newTool, bool autoEquip = true)
+        {
+            if (newTool == null || unlockedTools.Contains(newTool))
+            {
+                return;
+            }
+
+            unlockedTools.Add(newTool);
+            if (autoEquip)
+            {
+                EquipTool(unlockedTools.Count - 1);
+            }
+        }
+
+        public bool TryUseActiveTool()
+        {
+            ToolDefinition tool = ActiveTool;
+            if (tool == null || _isSwinging || _cooldownTimer > 0f)
+            {
+                return false;
+            }
+
+            if (playerController != null && !playerController.TryConsumeStamina(tool.StaminaCost))
+            {
+                return false;
+            }
+
+            StatSnapshot stats = upgradeManager != null ? upgradeManager.CurrentStats : StatSnapshot.Default;
+            float speedMult = Mathf.Max(0.25f, stats.SwingSpeedMultiplier);
+            _cooldownTimer = tool.BaseSwingCooldown / speedMult;
+
+            StartCoroutine(PerformSwingRoutine(tool, stats, speedMult));
+            return true;
+        }
+
+        private IEnumerator PerformSwingRoutine(ToolDefinition tool, StatSnapshot stats, float speedMult)
+        {
+            _isSwinging = true;
+
+            if (toolRig != null)
+            {
+                toolRig.PlaySwing(speedMult);
+            }
+
+            if (audioChannel != null && tool.SwingCue != null)
+            {
+                audioChannel.RaisePlayAtPoint(tool.SwingCue, transform.position);
+            }
+
+            float delay = tool.HitDelaySeconds / speedMult;
+            if (delay > 0f)
+            {
+                yield return new WaitForSeconds(delay);
+            }
+
+            ExecuteHitDispatch(tool, stats);
+
+            _isSwinging = false;
+        }
+
+        private void ExecuteHitDispatch(ToolDefinition tool, StatSnapshot stats)
+        {
+            if (cameraTransform == null)
+            {
+                return;
+            }
+
+            Ray ray = new Ray(cameraTransform.position, cameraTransform.forward);
+            bool hitSomething = Physics.Raycast(ray, out RaycastHit hit, tool.HitRange, toolHitMask, QueryTriggerInteraction.Ignore);
+
+            if (!hitSomething && tool.HitSphereRadius > 0f)
+            {
+                hitSomething = Physics.SphereCast(ray, tool.HitSphereRadius, out hit, tool.HitRange, toolHitMask, QueryTriggerInteraction.Ignore);
+            }
+
+            if (!hitSomething)
+            {
+                return;
+            }
+
+            bool isCrit = UnityEngine.Random.value < stats.CritChance;
+            float critFactor = isCrit ? stats.CritMultiplier : 1f;
+
+            if (tool.Category == ToolCategory.Axe || tool.Category == ToolCategory.Saw)
+            {
+                IChoppable choppable = hit.collider.GetComponentInParent<IChoppable>();
+                if (choppable == null || !choppable.CanBeChopped)
+                {
+                    return;
+                }
+
+                float power = (tool.BasePower + stats.ChopDamageBonus) * stats.ChopDamageMultiplier * critFactor;
+                ToolHitInfo info = BuildHitInfo(tool, power, isCrit, hit, ray.direction);
+                choppable.ApplyChopHit(info);
+                ApplyHitFeedback(tool, isCrit, hit.point);
+            }
+            else if (tool.Category == ToolCategory.Debarker)
+            {
+                IDebarkable debarkable = hit.collider.GetComponentInParent<IDebarkable>();
+                if (debarkable == null || !debarkable.CanBeDebarked)
+                {
+                    return;
+                }
+
+                float power = tool.BasePower * stats.DebarkSpeedMultiplier * critFactor;
+                ToolHitInfo info = BuildHitInfo(tool, power, isCrit, hit, ray.direction);
+                debarkable.ApplyDebarkHit(info);
+                ApplyHitFeedback(tool, isCrit, hit.point);
+            }
+        }
+
+        private ToolHitInfo BuildHitInfo(ToolDefinition tool, float power, bool isCrit, RaycastHit hit, Vector3 direction)
+        {
+            return new ToolHitInfo
+            {
+                Instigator = gameObject,
+                Category = tool.Category,
+                Power = power,
+                IsCritical = isCrit,
+                HitPoint = hit.point,
+                HitNormal = hit.normal,
+                HitDirection = direction.normalized,
+                ToolTier = tool.ToolTier
+            };
+        }
+
+        private void ApplyHitFeedback(ToolDefinition tool, bool isCrit, Vector3 hitPoint)
+        {
+            if (playerController != null)
+            {
+                float impulse = tool.CameraImpulseStrength * (isCrit ? 1.5f : 1f);
+                playerController.AddCameraImpulse(impulse);
+            }
+
+            if (isCrit && audioChannel != null && tool.CritHitCue != null)
+            {
+                audioChannel.RaisePlayAtPoint(tool.CritHitCue, hitPoint);
+            }
+
+            OnToolHit?.Invoke(tool, isCrit);
+        }
+
+        private void HandleToolSwitchInput()
+        {
+            if (unlockedTools.Count <= 1)
+            {
+                return;
+            }
+
+            for (int i = 0; i < unlockedTools.Count && i < 9; i++)
+            {
+                if (Input.GetKeyDown(KeyCode.Alpha1 + i))
+                {
+                    EquipTool(i);
+                    return;
+                }
+            }
+
+            float scroll = Input.GetAxis("Mouse ScrollWheel");
+            if (scroll > 0.05f)
+            {
+                int next = (_activeToolIndex + 1) % unlockedTools.Count;
+                EquipTool(next);
+            }
+            else if (scroll < -0.05f)
+            {
+                int prev = (_activeToolIndex - 1 + unlockedTools.Count) % unlockedTools.Count;
+                EquipTool(prev);
+            }
+        }
+    }
+}
