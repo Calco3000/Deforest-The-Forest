@@ -6,8 +6,9 @@
 
 ## Target Unity Version & Assumptions
 
-- **Unity Version:** Unity 2022.3 LTS or Unity 6 (`6000.0+`). Rigidbody velocity access uses `#if UNITY_6000_0_OR_NEWER` (`linearVelocity` vs `velocity`) for warning-free compilation across both versions.
-- **UI Package:** **TextMeshPro** (`TMPro`) + `UnityEngine.UI`.
+- **Unity Version:** **Unity 6.6 (`6000.6.11f1`)**, pinned in `ProjectSettings/ProjectVersion.txt`. Rigidbody velocity access uses `#if UNITY_6000_0_OR_NEWER` (`linearVelocity`); the guards are harmless on Unity 6 and keep the scripts compiling on older 2022.3 LTS, which is no longer a supported target.
+- **Project skeleton:** `ProjectSettings/` (version, `TagManager.asset`, `EditorBuildSettings.asset`), `Packages/manifest.json` and a Unity `.gitignore` are committed so Unity Hub recognises the repo as a project. Unity generates `.meta` files, `ProjectSettings.asset` and `packages-lock.json` on first open; commit those afterwards.
+- **UI Package:** **TextMeshPro** (`TMPro`) + `UnityEngine.UI`, both provided by `com.unity.ugui` on Unity 6 (there is no separate TextMeshPro package).
 - **Input Handling:** Standard `UnityEngine.Input` (`Project Settings -> Player -> Active Input Handling` set to **Both** or **Input Manager (Old)**). Input polling is isolated inside `FirstPersonController`, `PlayerInteractionController`, `ToolController`, and `UpgradeMenuUI` to make an optional future move to the Unity Input System straightforward.
 
 ---

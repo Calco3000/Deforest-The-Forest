@@ -16,10 +16,17 @@ using DeforestTheForest.UI;
 
 namespace DeforestTheForest.EditorTools
 {
+    /// <summary>
+    /// Builds the vertical slice for Unity 6.6 (6000.6.11f1). Layers are added to the existing
+    /// ProjectSettings/TagManager.asset; the builder never creates that file itself.
+    /// </summary>
     public static class VerticalSliceBuilder
     {
         private const string Root = "Assets/_Project";
         private const string ScenePath = Root + "/Scenes/VerticalSlice.unity";
+        private const string TagManagerPath = "ProjectSettings/TagManager.asset";
+        private const int FirstUserLayer = 8;
+        private const int MaxLayers = 32;
 
         private static readonly Vector2 Mid = new Vector2(0.5f, 0.5f);
         private static readonly Vector2 TopLeft = new Vector2(0f, 1f);
@@ -143,16 +150,27 @@ namespace DeforestTheForest.EditorTools
                 return existing;
             }
 
-            Object[] settings = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/TagManager.asset");
+            Object[] settings = AssetDatabase.LoadAllAssetsAtPath(TagManagerPath);
             if (settings == null || settings.Length == 0)
             {
-                Debug.LogWarning($"[Deforest] Could not open TagManager; add layer '{layerName}' manually.");
+                Debug.LogWarning($"[Deforest] Could not open {TagManagerPath}; add layer '{layerName}' manually (Project Settings > Tags and Layers).");
                 return 0;
             }
 
             SerializedObject tagManager = new SerializedObject(settings[0]);
             SerializedProperty layers = tagManager.FindProperty("layers");
-            for (int i = 8; i < layers.arraySize; i++)
+            if (layers == null)
+            {
+                Debug.LogWarning($"[Deforest] 'layers' not found in {TagManagerPath}; add layer '{layerName}' manually.");
+                return 0;
+            }
+
+            if (layers.arraySize < MaxLayers)
+            {
+                layers.arraySize = MaxLayers;
+            }
+
+            for (int i = FirstUserLayer; i < layers.arraySize; i++)
             {
                 SerializedProperty slot = layers.GetArrayElementAtIndex(i);
                 if (string.IsNullOrEmpty(slot.stringValue))

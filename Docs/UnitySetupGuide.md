@@ -4,7 +4,7 @@ The fastest path to a playable vertical slice is one menu item. The manual refer
 
 ## Step 1: Run the builder
 
-1. Open the project in Unity 2022.3 LTS or Unity 6 (tested target: `6000.6.11f1`, Windows).
+1. Open the repository folder in **Unity 6.6 (`6000.6.11f1`)**: Unity Hub -> `Add -> Add project from disk` (the repo root contains `ProjectSettings/` and `Packages/`). Unity 6.6 is the target version; the first import takes a while and generates `.meta` files, `ProjectSettings/ProjectSettings.asset` and `Packages/packages-lock.json`. Commit those afterwards.
 2. If you have not used TextMeshPro in this project yet, run `Window -> TextMeshPro -> Import TMP Essential Resources` (the builder aborts with a clear error otherwise).
 3. Open `Edit -> Project Settings -> Player -> Other Settings -> Active Input Handling` and choose **Both** (or **Input Manager (Old)**), then let Unity restart. The runtime scripts use the legacy `UnityEngine.Input` API; the builder warns if it is not enabled.
 4. Run **`Tools -> Deforest -> Build Vertical Slice`**.
