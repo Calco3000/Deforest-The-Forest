@@ -13,14 +13,22 @@ Used files (FBX, flat-colour materials; the builder replaces the materials with 
 
 | File | Used for |
 | --- | --- |
-| `tree_default.fbx`, `tree_oak.fbx` | Interactive `ChopableTree` visuals; also background trees (`tree_default`, `tree_oak`) |
-| `tree_tall.fbx`, `tree_fat.fbx`, `tree_palmTall.fbx`, `tree_palmDetailedTall.fbx` | Background (terrain) trees |
+| `tree_default.fbx`, `tree_oak.fbx` | Kept in the project; the playable forest now uses the Quaternius trees below |
+| `tree_tall.fbx`, `tree_fat.fbx`, `tree_palmTall.fbx`, `tree_palmDetailedTall.fbx` | Kept as spare Kenney variants |
 | `tree_thin.fbx`, `tree_detailed.fbx` | Imported, currently unused spare variants |
 | `plant_bush.fbx`, `plant_bushDetailed.fbx`, `plant_bushLarge.fbx`, `plant_flatTall.fbx`, `plant_flatShort.fbx` | Undergrowth (bushes, fern-like plants) |
 | `grass_large.fbx`, `grass_leafsLarge.fbx` | Undergrowth (grass) |
 | `mushroom_redGroup.fbx`, `mushroom_tanGroup.fbx` | Undergrowth decoration |
 | `rock_largeA.fbx`, `rock_largeB.fbx`, `rock_tallA.fbx` | Rocks (solid) |
 | `log_large.fbx`, `stump_oldTall.fbx`, `stump_round.fbx` | Fallen logs and stumps (solid) |
+
+## Trees: Quaternius Stylized Nature MegaKit (standard)
+
+- Source: https://quaternius.com/packs/stylizednaturemegakit.html (the free standard zip, also mirrored on OpenGameArt)
+- Author: Quaternius
+- License: Creative Commons Zero (CC0 1.0). `License_Standard.txt` is kept in `Assets/_Project/Art/Models/Quaternius/`.
+- Photogrammetry scans were not used: the free rainforest-scale scans are millions of triangles each and would not run as a forest of 100,000 trees.
+- Used files: `CommonTree_1`–`CommonTree_5`, `TwistedTree_1`–`TwistedTree_3`, plus their bark and leaf textures. Leaf masks are packed into an alpha channel when the scene is built.
 
 ## Ground textures: ambientCG
 

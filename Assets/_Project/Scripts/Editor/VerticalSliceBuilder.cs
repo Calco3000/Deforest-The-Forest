@@ -106,8 +106,8 @@ namespace DeforestTheForest.EditorTools
             AssetDatabase.DeleteAsset(Root + "/Prefabs/TreesAndLogs/Tree_Mahogany.prefab");
             GameObject cedarVisual = JungleEnvironmentBuilder.LoadEnvironmentPrefab("ChopVisual_tree_default");
             GameObject mahoganyVisual = JungleEnvironmentBuilder.LoadEnvironmentPrefab("ChopVisual_tree_oak");
-            GameObject cedarTree = SavePrefab("TreesAndLogs/ChopTree_JungleCedar", () => BuildTree("ChopTree_JungleCedar", _cedar, cedarVisual, 6.6f));
-            GameObject mahoganyTree = SavePrefab("TreesAndLogs/ChopTree_Mahogany", () => BuildTree("ChopTree_Mahogany", _mahogany, mahoganyVisual, 8.8f));
+            GameObject cedarTree = SavePrefab("TreesAndLogs/ChopTree_JungleCedar", () => BuildTree("ChopTree_JungleCedar", _cedar, cedarVisual, 12f));
+            GameObject mahoganyTree = SavePrefab("TreesAndLogs/ChopTree_Mahogany", () => BuildTree("ChopTree_Mahogany", _mahogany, mahoganyVisual, 14f));
             UiSkinBuilder.Ensure();
             GameObject rowPrefab = SavePrefab("UI/UpgradeRowUI", BuildUpgradeRow);
             GameObject popupPrefab = GetPrefab("UI/WorldSpaceFeedbackText", BuildFeedbackText);
@@ -585,6 +585,9 @@ namespace DeforestTheForest.EditorTools
 
             GameObject player = BuildPlayer(upgrades, out FirstPersonController controller, out PlayerInteractionController interaction,
                 out PlayerCarryController carry, out ToolController tools, out Camera viewCamera, out Transform cameraRest);
+
+            RainforestMist mist = new GameObject("RainforestMist").AddComponent<RainforestMist>();
+            Apply(mist, so => Set(so, "follow", player.transform));
 
             ForestZoneStreamer forest = new GameObject("ForestZones").AddComponent<ForestZoneStreamer>();
             Apply(forest, so =>

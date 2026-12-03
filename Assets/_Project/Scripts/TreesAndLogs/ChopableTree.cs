@@ -107,6 +107,38 @@ namespace DeforestTheForest.TreesAndLogs
             }
         }
 
+        public void Bind(ChopableTree template, Transform pivot, Rigidbody body, GameObject stump)
+        {
+            if (template != null)
+            {
+                treeDefinition = template.treeDefinition;
+                audioChannel = template.audioChannel;
+            }
+
+            trunkPivot = pivot != null ? pivot : transform;
+            trunkRigidbody = body;
+            stumpObject = stump;
+            _initialTrunkLocalRotation = trunkPivot.localRotation;
+
+            if (treeDefinition != null)
+            {
+                _currentHealth = treeDefinition.MaxHealth;
+                int cutCount = Mathf.Max(1, treeDefinition.LogSegmentCount - 1);
+                _totalBuckHealth = treeDefinition.BuckingHealthPerCut * cutCount;
+                _remainingBuckHealth = _totalBuckHealth;
+            }
+
+            if (trunkRigidbody != null)
+            {
+                trunkRigidbody.isKinematic = true;
+            }
+
+            if (stumpObject != null)
+            {
+                stumpObject.SetActive(false);
+            }
+        }
+
         public string GetChopPrompt(int toolTier)
         {
             if (treeDefinition == null)
