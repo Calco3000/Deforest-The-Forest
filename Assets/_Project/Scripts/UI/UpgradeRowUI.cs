@@ -91,7 +91,7 @@ namespace DeforestTheForest.UI
                 }
                 else
                 {
-                    costText.text = CurrencyFormatter.Format(_upgradeManager.GetNextCost(_definition));
+                    costText.text = NumberFormatter.FormatCurrency(_upgradeManager.GetNextCost(_definition));
                 }
             }
 

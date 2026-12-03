@@ -170,7 +170,7 @@ namespace DeforestTheForest.UI
         {
             if (balanceText != null)
             {
-                balanceText.text = CurrencyFormatter.Format(balance);
+                balanceText.text = NumberFormatter.FormatCurrency(balance);
             }
 
             if (_isOpen)
@@ -188,7 +188,7 @@ namespace DeforestTheForest.UI
         {
             if (balanceText != null && economyManager != null)
             {
-                balanceText.text = CurrencyFormatter.Format(economyManager.CurrentMoney);
+                balanceText.text = NumberFormatter.FormatCurrency(economyManager.CurrentMoney);
             }
 
             RefreshRows();

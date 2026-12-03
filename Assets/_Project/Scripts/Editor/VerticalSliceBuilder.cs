@@ -111,6 +111,7 @@ namespace DeforestTheForest.EditorTools
             UiSkinBuilder.Ensure();
             GameObject rowPrefab = SavePrefab("UI/UpgradeRowUI", BuildUpgradeRow);
             GameObject popupPrefab = GetPrefab("UI/WorldSpaceFeedbackText", BuildFeedbackText);
+            GetPrefab("Machines/VehicleAgent_Stub", BuildVehicleAgentStub);
 
             bool needsScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) == null;
             if (!needsScene)
@@ -146,7 +147,7 @@ namespace DeforestTheForest.EditorTools
             {
                 Root + "/Data", Root + "/Data/Audio", Root + "/Data/Tools", Root + "/Data/Trees", Root + "/Data/Upgrades",
                 Root + "/Data/Machines", Root + "/Data/Vehicles", Root + "/Data/Recipes",
-                Root + "/Data/Terrain", Root + "/Materials", Root + "/Prefabs", Root + "/Prefabs/Tools", Root + "/Prefabs/TreesAndLogs", Root + "/Prefabs/UI", Root + "/Prefabs/Environment", Root + "/Prefabs/Environment/Meshes",
+                Root + "/Data/Terrain", Root + "/Materials", Root + "/Prefabs", Root + "/Prefabs/Tools", Root + "/Prefabs/TreesAndLogs", Root + "/Prefabs/UI", Root + "/Prefabs/Machines", Root + "/Prefabs/Environment", Root + "/Prefabs/Environment/Meshes",
                 Root + "/Scenes", Root + "/Art/UI"
             };
 
@@ -352,6 +353,25 @@ namespace DeforestTheForest.EditorTools
                     Set(so, "outputValue", seed.OutputValue);
                 });
             }
+
+            for (int i = 0; i < GameDataCatalog.Machines.Length; i++)
+            {
+                GameDataCatalog.MachineSeed seed = GameDataCatalog.Machines[i];
+                string file = "MachineDef_" + seed.DisplayName.Replace(' ', '_').Replace('.', '_').Replace('-', '_');
+                GetAsset<MachineDefinition>("Data/Machines/" + file, so =>
+                {
+                    Set(so, "machineId", seed.MachineId);
+                    Set(so, "displayName", seed.DisplayName);
+                    Set(so, "description", seed.Description);
+                    Set(so, "role", (int)seed.Role);
+                    Set(so, "basePurchaseCost", seed.BasePurchaseCost);
+                    Set(so, "costGrowthFactor", ProgressionFormulas.VehicleMachineBayGrowthFactor);
+                    Set(so, "baseCycleSeconds", seed.BaseCycleSeconds);
+                    Set(so, "outputValueMultiplier", seed.OutputValueMultiplier);
+                    Set(so, "inputCapacity", seed.InputCapacity);
+                    Set(so, "boundRecipeId", seed.BoundRecipeId ?? string.Empty);
+                });
+            }
         }
 
         private static UpgradeDefinition MakeUpgrade(string file, string id, string title, string description, UpgradeStatType stat, float effect, double baseCost, double growth)
@@ -369,6 +389,15 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "costGrowthFactor", growth);
                 Set(so, "linearCostIncrement", 0d);
             });
+        }
+
+        private static GameObject BuildVehicleAgentStub()
+        {
+            GameObject root = new GameObject("VehicleAgent_Stub");
+            Prim(PrimitiveType.Cube, "Body", root.transform, new Vector3(0f, 0.6f, 0f), new Vector3(1.6f, 0.8f, 2.4f), _mMetal, false);
+            Prim(PrimitiveType.Cube, "Cab", root.transform, new Vector3(0f, 1.2f, 0.55f), new Vector3(1.4f, 0.7f, 1.0f), _mHandle, false);
+            root.AddComponent<VehicleAgent>();
+            return root;
         }
 
         private static GameObject BuildAxeModel()
