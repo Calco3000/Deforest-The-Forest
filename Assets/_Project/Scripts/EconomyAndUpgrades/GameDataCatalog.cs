@@ -155,9 +155,10 @@ namespace DeforestTheForest.EconomyAndUpgrades
             new TreeSeed("ironwood", "Ironwood", TreeSpeciesTier.Ironwood, 4, 220f, 50f, 6, 60f, 250d, 2.1f, 30d)
         };
 
-        /// <summary>Pickup Truck → Forest Harvester → Heavy Logging Truck → Mega Saw-Crawler.</summary>
+        /// <summary>Hand Cart → Pickup Truck → Forest Harvester → Heavy Logging Truck → Mega Saw-Crawler.</summary>
         public static readonly VehicleSeed[] Vehicles =
         {
+            new VehicleSeed("hand_cart", "Hand Cart", "Push cart for hauling a couple of logs from the clearing.", 50d, 4f, 1f, 2, 3.5f),
             new VehicleSeed("pickup_truck", "Pickup Truck", "Light hauler for early depot runs.", 100d, 6f, 1.5f, 4, 7f),
             new VehicleSeed("forest_harvester", "Forest Harvester", "Chops and loads mid-tier stands.", 500d, 8f, 2f, 8, 6f),
             new VehicleSeed("heavy_logging_truck", "Heavy Logging Truck", "High-capacity trunk hauler.", 2000d, 10f, 2.5f, 16, 5.5f),

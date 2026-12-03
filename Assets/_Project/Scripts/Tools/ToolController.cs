@@ -50,6 +50,12 @@ namespace DeforestTheForest.Tools
             {
                 EquipTool(0);
             }
+            else
+            {
+                // Unequipped / bare-hands start: clear any leftover view model and notify HUD.
+                ClearEquippedView();
+                OnToolEquipped?.Invoke(null, -1);
+            }
         }
 
         private void Update()
@@ -96,9 +102,10 @@ namespace DeforestTheForest.Tools
             _activeToolIndex = index;
             ToolDefinition tool = ActiveTool;
 
-            if (toolRig != null && tool != null)
+            if (toolRig != null)
             {
-                toolRig.EquipViewModel(tool.ViewModelPrefab);
+                // Hands (and any tool without a view model) clear the socket so the player looks unequipped.
+                toolRig.EquipViewModel(tool != null ? tool.ViewModelPrefab : null);
             }
 
             OnToolEquipped?.Invoke(tool, _activeToolIndex);
@@ -116,6 +123,11 @@ namespace DeforestTheForest.Tools
             {
                 EquipTool(unlockedTools.Count - 1);
             }
+        }
+
+        public bool OwnsTool(ToolDefinition tool)
+        {
+            return tool != null && unlockedTools.Contains(tool);
         }
 
         public bool TryUseActiveTool()
@@ -137,6 +149,15 @@ namespace DeforestTheForest.Tools
 
             StartCoroutine(PerformSwingRoutine(tool, stats, speedMult));
             return true;
+        }
+
+        private void ClearEquippedView()
+        {
+            _activeToolIndex = -1;
+            if (toolRig != null)
+            {
+                toolRig.EquipViewModel(null);
+            }
         }
 
         private IEnumerator PerformSwingRoutine(ToolDefinition tool, StatSnapshot stats, float speedMult)
@@ -189,7 +210,9 @@ namespace DeforestTheForest.Tools
             bool isCrit = UnityEngine.Random.value < stats.CritChance;
             float critFactor = isCrit ? stats.CritMultiplier : 1f;
 
-            if (tool.Category == ToolCategory.Axe || tool.Category == ToolCategory.Saw)
+            if (tool.Category == ToolCategory.Axe ||
+                tool.Category == ToolCategory.Saw ||
+                tool.Category == ToolCategory.Hands)
             {
                 IChoppable choppable = hit.collider.GetComponentInParent<IChoppable>();
                 if (choppable == null || !choppable.CanBeChopped)
