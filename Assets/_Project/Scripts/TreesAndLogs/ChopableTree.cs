@@ -173,7 +173,9 @@ namespace DeforestTheForest.TreesAndLogs
                 return;
             }
 
-            if (hitInfo.Category != ToolCategory.Axe && hitInfo.Category != ToolCategory.Saw)
+            if (hitInfo.Category != ToolCategory.Axe &&
+                hitInfo.Category != ToolCategory.Saw &&
+                hitInfo.Category != ToolCategory.Hands)
             {
                 return;
             }

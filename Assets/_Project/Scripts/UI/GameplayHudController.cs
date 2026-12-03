@@ -133,7 +133,7 @@ namespace DeforestTheForest.UI
                 HandleMoneyChanged(economyManager.CurrentMoney, 0d);
             }
 
-            if (toolController != null && toolController.ActiveTool != null)
+            if (toolController != null)
             {
                 HandleToolEquipped(toolController.ActiveTool, toolController.ActiveToolIndex);
             }
@@ -214,7 +214,18 @@ namespace DeforestTheForest.UI
         {
             if (activeToolNameText != null)
             {
-                activeToolNameText.text = tool != null ? $"[{slotIndex + 1}] {tool.DisplayName}" : string.Empty;
+                if (tool == null)
+                {
+                    activeToolNameText.text = "Bare Hands";
+                }
+                else if (slotIndex >= 0)
+                {
+                    activeToolNameText.text = $"[{slotIndex + 1}] {tool.DisplayName}";
+                }
+                else
+                {
+                    activeToolNameText.text = tool.DisplayName;
+                }
             }
 
             if (activeToolIcon != null)
@@ -310,7 +321,9 @@ namespace DeforestTheForest.UI
                 return string.Empty;
             }
 
-            bool isChopTool = activeTool.Category == ToolCategory.Axe || activeTool.Category == ToolCategory.Saw;
+            bool isChopTool = activeTool.Category == ToolCategory.Axe ||
+                              activeTool.Category == ToolCategory.Saw ||
+                              activeTool.Category == ToolCategory.Hands;
 
             if (isChopTool && choppable != null && choppable.CanBeChopped)
             {
@@ -324,12 +337,14 @@ namespace DeforestTheForest.UI
 
             if (debarkable != null && debarkable.CanBeDebarked)
             {
-                return "Switch to Debarker [2] to strip bark";
+                return "Buy / equip a Debarker to strip bark";
             }
 
             if (choppable != null && choppable.CanBeChopped)
             {
-                return "Switch to Axe [1] to chop";
+                return activeTool.Category == ToolCategory.Hands
+                    ? choppable.GetChopPrompt(activeTool.ToolTier)
+                    : "Equip an Axe to chop";
             }
 
             return string.Empty;

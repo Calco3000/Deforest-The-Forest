@@ -81,7 +81,7 @@ DeforestTheForest.Audio        (AudioCueDefinition, AudioEventChannel, AudioEven
 
 ### 1. `DeforestTheForest.Core`
 - **`InteractionInterfaces.cs`**: Defines `IInteractable`, `IHoldable`, `ICarryHandler`, `IChoppable`, `IDebarkable`, and `ISellable` so gameplay actors communicate through contracts instead of tight concrete coupling.
-- **`ToolHitInfo.cs`**: Defines `ToolCategory` (`Axe`, `Debarker`, `Saw`) and `ToolHitInfo` hit payload passed from `ToolController` to targets.
+- **`ToolHitInfo.cs`**: Defines `ToolCategory` (`Axe`, `Debarker`, `Saw`, `Hands`) and `ToolHitInfo` hit payload passed from `ToolController` to targets.
 - **`PlayerStatModifiers.cs`**: Defines `UpgradeStatType`, `StatSnapshot` (aggregated multipliers/bonuses), and `IStatProvider`.
 - **`CurrencyFormatter.cs`**: Formats `double` currency cleanly (`$0`, `$45`, `$1.25K`, `$3.40M`, `$12.5B`, `$1.20T`) for continuous non-prestige scaling without integer overflow.
 
@@ -111,6 +111,7 @@ DeforestTheForest.Audio        (AudioCueDefinition, AudioEventChannel, AudioEven
 ### 6. `DeforestTheForest.UI` (Diegetic & HUD Plan)
 - **`GameplayHudController`**: Event-driven money readout, stamina fill, active tool badge, crosshair target highlight, dual-line prompts (`[E]` pickup/drop, `[LMB]` chop/buck/debark + tool-switch hints), live debark progress bar, and sale toast.
 - **`UpgradeMenuUI`** & **`UpgradeRowUI`**: Toggleable (`[Tab]` / `[B]`) upgrade shop that locks player look/movement and dynamically refreshes costs, levels, prerequisites, and button interactability.
+- **`CampShop`**, **`ShopOfferDefinition`**, **`CampShopUI`** & **`CampShopRowUI`**: World-space camp terminal (`[E]`) selling axes / debarker / hand-cart transport with `EconomyManager` double currency + `NumberFormatter` costs. Player starts on bare hands (`ToolCategory.Hands`).
 - **`WorldSpaceFeedbackText`** & **`SalePopupSpawner`**: Diegetic camera-facing floating `+$XX` popups spawned above the `SellZone` on every sale.
 
 ---

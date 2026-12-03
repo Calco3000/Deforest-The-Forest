@@ -42,8 +42,10 @@ namespace DeforestTheForest.EditorTools
         private static Material _mBarkCedar, _mWoodCedar, _mBarkMahogany, _mWoodMahogany, _mPad, _mMetal, _mHandle;
         private static AudioEventChannel _channel;
         private static TreeDefinition _cedar, _mahogany;
-        private static ToolDefinition _axe, _spud;
+        private static ToolDefinition _hands, _axe, _ironAxe, _spud;
+        private static VehicleDefinition _handCart;
         private static readonly List<UpgradeDefinition> Upgrades = new List<UpgradeDefinition>();
+        private static readonly List<ShopOfferDefinition> ShopOffers = new List<ShopOfferDefinition>();
 
         [MenuItem("Tools/Deforest/Build Vertical Slice")]
         public static void Build()
@@ -73,6 +75,7 @@ namespace DeforestTheForest.EditorTools
             _created = 0;
             _shader = null;
             Upgrades.Clear();
+            ShopOffers.Clear();
 
             EnsureFolders();
             _layerPlayer = EnsureLayer("Player");
@@ -90,9 +93,16 @@ namespace DeforestTheForest.EditorTools
             JungleEnvironmentBuilder.RefreshTerrainAsset();
 
             GameObject axeModel = GetPrefab("Tools/VM_StarterAxe", BuildAxeModel);
+            GameObject ironAxeModel = GetPrefab("Tools/VM_IronAxe", BuildIronAxeModel);
             GameObject spudModel = GetPrefab("Tools/VM_DebarkingSpud", BuildSpudModel);
+            GameObject handCartPrefab = GetPrefab("Machines/VehicleAgent_HandCart", BuildHandCartPrefab);
             SetRefIfNull(_axe, "viewModelPrefab", axeModel);
+            SetRefIfNull(_ironAxe, "viewModelPrefab", ironAxeModel);
             SetRefIfNull(_spud, "viewModelPrefab", spudModel);
+            if (_handCart != null)
+            {
+                SetRefIfNull(_handCart, "vehiclePrefab", handCartPrefab);
+            }
 
             GameObject logPrefab = GetPrefab("TreesAndLogs/Log", BuildLog);
             GameObject scrapPrefab = GetPrefab("TreesAndLogs/BarkScrap", BuildBarkScrap);
@@ -110,6 +120,7 @@ namespace DeforestTheForest.EditorTools
             GameObject mahoganyTree = SavePrefab("TreesAndLogs/ChopTree_Mahogany", () => BuildTree("ChopTree_Mahogany", _mahogany, mahoganyVisual, 14f));
             UiSkinBuilder.Ensure();
             GameObject rowPrefab = SavePrefab("UI/UpgradeRowUI", BuildUpgradeRow);
+            GameObject shopRowPrefab = SavePrefab("UI/CampShopRowUI", BuildCampShopRow);
             GameObject popupPrefab = GetPrefab("UI/WorldSpaceFeedbackText", BuildFeedbackText);
             GetPrefab("Machines/VehicleAgent_Stub", BuildVehicleAgentStub);
 
@@ -128,7 +139,13 @@ namespace DeforestTheForest.EditorTools
 
             if (needsScene)
             {
-                BuildScene(cedarTree, mahoganyTree, rowPrefab.GetComponent<UpgradeRowUI>(), popupPrefab.GetComponent<WorldSpaceFeedbackText>());
+                BuildScene(
+                    cedarTree,
+                    mahoganyTree,
+                    rowPrefab.GetComponent<UpgradeRowUI>(),
+                    shopRowPrefab.GetComponent<CampShopRowUI>(),
+                    popupPrefab.GetComponent<WorldSpaceFeedbackText>(),
+                    handCartPrefab);
                 EditorSceneManager.SaveScene(workScene, ScenePath);
                 _created++;
             }
@@ -146,7 +163,7 @@ namespace DeforestTheForest.EditorTools
             string[] folders =
             {
                 Root + "/Data", Root + "/Data/Audio", Root + "/Data/Tools", Root + "/Data/Trees", Root + "/Data/Upgrades",
-                Root + "/Data/Machines", Root + "/Data/Vehicles", Root + "/Data/Recipes",
+                Root + "/Data/Shop", Root + "/Data/Machines", Root + "/Data/Vehicles", Root + "/Data/Recipes",
                 Root + "/Data/Terrain", Root + "/Materials", Root + "/Prefabs", Root + "/Prefabs/Tools", Root + "/Prefabs/TreesAndLogs", Root + "/Prefabs/UI", Root + "/Prefabs/Machines", Root + "/Prefabs/Environment", Root + "/Prefabs/Environment/Meshes",
                 Root + "/Scenes", Root + "/Art/UI"
             };
@@ -260,6 +277,22 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "debarkedWoodMaterial", _mWoodMahogany);
             });
 
+            // Bare hands first — weak punch chop so early game works before buying an axe.
+            _hands = GetAsset<ToolDefinition>("Data/Tools/ToolDef_BareHands", so =>
+            {
+                Set(so, "toolId", "bare_hands");
+                Set(so, "displayName", "Bare Hands");
+                Set(so, "category", (int)ToolCategory.Hands);
+                Set(so, "toolTier", 1);
+                Set(so, "basePower", 5f);
+                Set(so, "baseSwingCooldown", 0.75f);
+                Set(so, "hitDelaySeconds", 0.12f);
+                Set(so, "hitRange", 2.4f);
+                Set(so, "hitSphereRadius", 0.12f);
+                Set(so, "staminaCost", 4f);
+                Set(so, "cameraImpulseStrength", 0.04f);
+            });
+
             _axe = GetAsset<ToolDefinition>("Data/Tools/ToolDef_StarterAxe", so =>
             {
                 Set(so, "toolId", "starter_axe");
@@ -273,6 +306,21 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "hitSphereRadius", 0.15f);
                 Set(so, "staminaCost", 6f);
                 Set(so, "cameraImpulseStrength", 0.08f);
+            });
+
+            _ironAxe = GetAsset<ToolDefinition>("Data/Tools/ToolDef_IronAxe", so =>
+            {
+                Set(so, "toolId", "iron_axe");
+                Set(so, "displayName", "Iron Axe");
+                Set(so, "category", (int)ToolCategory.Axe);
+                Set(so, "toolTier", 2);
+                Set(so, "basePower", 28f);
+                Set(so, "baseSwingCooldown", 0.55f);
+                Set(so, "hitDelaySeconds", 0.13f);
+                Set(so, "hitRange", 3.4f);
+                Set(so, "hitSphereRadius", 0.16f);
+                Set(so, "staminaCost", 7f);
+                Set(so, "cameraImpulseStrength", 0.1f);
             });
 
             _spud = GetAsset<ToolDefinition>("Data/Tools/ToolDef_DebarkingSpud", so =>
@@ -296,6 +344,79 @@ namespace DeforestTheForest.EditorTools
             Upgrades.Add(MakeUpgrade("UpgradeDef_LogValue", "log_value", "Timber Market Ties", "+20% sale value per level.", UpgradeStatType.LogValueMultiplier, 0.20f, 60d, ProgressionFormulas.StatsGrowthFactor));
 
             CreateStep1CatalogAssets();
+            CreateCampShopOffers();
+        }
+
+        private static void CreateCampShopOffers()
+        {
+            // Prefer catalog hand cart when present (seeded in CreateStep1CatalogAssets).
+            _handCart = AssetDatabase.LoadAssetAtPath<VehicleDefinition>(Root + "/Data/Vehicles/VehicleDef_Hand_Cart.asset");
+            if (_handCart == null)
+            {
+                _handCart = GetAsset<VehicleDefinition>("Data/Vehicles/VehicleDef_Hand_Cart", so =>
+                {
+                    Set(so, "vehicleId", "hand_cart");
+                    Set(so, "displayName", "Hand Cart");
+                    Set(so, "description", "Push cart for hauling a couple of logs from the clearing.");
+                    Set(so, "basePurchaseCost", 50d);
+                    Set(so, "costGrowthFactor", ProgressionFormulas.VehicleMachineBayGrowthFactor);
+                    Set(so, "workDurationSeconds", 4f);
+                    Set(so, "unloadDurationSeconds", 1f);
+                    Set(so, "cargoCapacity", 2);
+                    Set(so, "moveSpeed", 3.5f);
+                });
+            }
+
+            ShopOffers.Add(MakeShopOffer(
+                "ShopOffer_StarterAxe", "starter_axe", "Starter Axe",
+                "Basic felling axe. Much stronger than bare hands.",
+                ShopOfferKind.Tool, 40d, 1, _axe, null));
+            ShopOffers.Add(MakeShopOffer(
+                "ShopOffer_IronAxe", "iron_axe", "Iron Axe",
+                "Tier 2 axe for denser timber.",
+                ShopOfferKind.Tool, 150d, 1, _ironAxe, null));
+            ShopOffers.Add(MakeShopOffer(
+                "ShopOffer_DebarkingSpud", "debarking_spud", "Debarking Spud",
+                "Strip bark for higher log sale value.",
+                ShopOfferKind.Tool, 25d, 1, _spud, null));
+            ShopOffers.Add(MakeShopOffer(
+                "ShopOffer_HandCart", "hand_cart", "Hand Cart",
+                "Basic log transport. Spawns a push cart near the shop.",
+                ShopOfferKind.Vehicle, 50d, 1, null, _handCart));
+        }
+
+        private static ShopOfferDefinition MakeShopOffer(
+            string file,
+            string id,
+            string title,
+            string description,
+            ShopOfferKind kind,
+            double cost,
+            int maxPurchases,
+            ToolDefinition tool,
+            VehicleDefinition vehicle)
+        {
+            ShopOfferDefinition offer = GetAsset<ShopOfferDefinition>("Data/Shop/" + file, so =>
+            {
+                Set(so, "offerId", id);
+                Set(so, "displayName", title);
+                Set(so, "description", description);
+                Set(so, "offerKind", (int)kind);
+                Set(so, "baseCost", cost);
+                Set(so, "maxPurchases", maxPurchases);
+                Set(so, "costGrowthFactor", ProgressionFormulas.VehicleMachineBayGrowthFactor);
+            });
+
+            // Always refresh fulfillment refs so re-running the builder rewires tools/vehicles.
+            Apply(offer, so =>
+            {
+                Set(so, "unlockTool", tool);
+                Set(so, "unlockVehicle", vehicle);
+                Set(so, "offerKind", (int)kind);
+                Set(so, "baseCost", cost);
+                Set(so, "maxPurchases", maxPurchases);
+            });
+            return offer;
         }
 
         private static void CreateStep1CatalogAssets()
@@ -400,11 +521,36 @@ namespace DeforestTheForest.EditorTools
             return root;
         }
 
+        private static GameObject BuildHandCartPrefab()
+        {
+            GameObject root = new GameObject("VehicleAgent_HandCart");
+            Prim(PrimitiveType.Cube, "Bed", root.transform, new Vector3(0f, 0.45f, 0f), new Vector3(1.1f, 0.2f, 1.6f), _mHandle, false);
+            Prim(PrimitiveType.Cube, "HandleBar", root.transform, new Vector3(0f, 0.85f, -0.85f), new Vector3(0.7f, 0.08f, 0.08f), _mMetal, false);
+            Prim(PrimitiveType.Cylinder, "WheelL", root.transform, new Vector3(-0.55f, 0.28f, 0.35f), new Vector3(0.08f, 0.28f, 0.28f), _mMetal, false);
+            Prim(PrimitiveType.Cylinder, "WheelR", root.transform, new Vector3(0.55f, 0.28f, 0.35f), new Vector3(0.08f, 0.28f, 0.28f), _mMetal, false);
+            VehicleAgent agent = root.AddComponent<VehicleAgent>();
+            if (_handCart != null)
+            {
+                Apply(agent, so => Set(so, "definition", _handCart));
+            }
+
+            return root;
+        }
+
         private static GameObject BuildAxeModel()
         {
             GameObject root = new GameObject("VM_StarterAxe");
             Prim(PrimitiveType.Cube, "Handle", root.transform, Vector3.zero, new Vector3(0.06f, 0.6f, 0.06f), _mHandle, false);
             Prim(PrimitiveType.Cube, "Head", root.transform, new Vector3(0.09f, 0.26f, 0f), new Vector3(0.22f, 0.14f, 0.04f), _mMetal, false);
+            return root;
+        }
+
+        private static GameObject BuildIronAxeModel()
+        {
+            GameObject root = new GameObject("VM_IronAxe");
+            Prim(PrimitiveType.Cube, "Handle", root.transform, Vector3.zero, new Vector3(0.07f, 0.68f, 0.07f), _mHandle, false);
+            Prim(PrimitiveType.Cube, "Head", root.transform, new Vector3(0.11f, 0.3f, 0f), new Vector3(0.28f, 0.16f, 0.05f), _mMetal, false);
+            Prim(PrimitiveType.Cube, "Poll", root.transform, new Vector3(-0.06f, 0.3f, 0f), new Vector3(0.1f, 0.12f, 0.08f), _mMetal, false);
             return root;
         }
 
@@ -556,6 +702,42 @@ namespace DeforestTheForest.EditorTools
             return background.gameObject;
         }
 
+        private static GameObject BuildCampShopRow()
+        {
+            Image background = Box("CampShopRowUI", null, new Color(0.10f, 0.14f, 0.11f, 1f), UiSkinBuilder.Rounded());
+            background.type = Image.Type.Sliced;
+            background.gameObject.AddComponent<LayoutElement>().preferredHeight = 96f;
+            Transform row = background.transform;
+
+            TextMeshProUGUI title = Label("TitleText", row, "Offer", 28f, TextAlignmentOptions.Left);
+            Place(title.rectTransform, TopLeft, TopLeft, new Vector2(20f, -10f), new Vector2(480f, 34f));
+            TextMeshProUGUI description = Label("DescriptionText", row, "Description", 18f, TextAlignmentOptions.TopLeft, new Color(0.8f, 0.8f, 0.8f));
+            Place(description.rectTransform, TopLeft, TopLeft, new Vector2(20f, -46f), new Vector2(520f, 40f));
+            TextMeshProUGUI status = Label("StatusText", row, "Tool", 22f, TextAlignmentOptions.Right);
+            Place(status.rectTransform, TopRight, TopRight, new Vector2(-200f, -12f), new Vector2(160f, 30f));
+
+            Button buy = MakeButton("BuyButton", row, "$0", 26f, out TextMeshProUGUI cost);
+            Image buyImage = buy.GetComponent<Image>();
+            buyImage.sprite = UiSkinBuilder.Rounded();
+            buyImage.type = Image.Type.Sliced;
+            buyImage.color = new Color(0.82f, 0.66f, 0.30f, 1f);
+            cost.color = new Color(0.14f, 0.11f, 0.06f);
+            cost.fontStyle = FontStyles.Bold;
+            Place((RectTransform)buy.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-14f, 0f), new Vector2(170f, 60f));
+
+            CampShopRowUI ui = background.gameObject.AddComponent<CampShopRowUI>();
+            Apply(ui, so =>
+            {
+                Set(so, "titleText", title);
+                Set(so, "descriptionText", description);
+                Set(so, "statusText", status);
+                Set(so, "costText", cost);
+                Set(so, "buyButton", buy);
+            });
+
+            return background.gameObject;
+        }
+
         private static GameObject BuildFeedbackText()
         {
             GameObject root = new GameObject("WorldSpaceFeedbackText", typeof(RectTransform), typeof(Canvas));
@@ -573,7 +755,13 @@ namespace DeforestTheForest.EditorTools
             return root;
         }
 
-        private static void BuildScene(GameObject cedarTree, GameObject mahoganyTree, UpgradeRowUI rowPrefab, WorldSpaceFeedbackText popupPrefab)
+        private static void BuildScene(
+            GameObject cedarTree,
+            GameObject mahoganyTree,
+            UpgradeRowUI rowPrefab,
+            CampShopRowUI shopRowPrefab,
+            WorldSpaceFeedbackText popupPrefab,
+            GameObject handCartPrefab)
         {
             new GameObject(JungleEnvironmentBuilder.SceneStamp);
             JungleEnvironmentBuilder.BuildTerrain();
@@ -618,6 +806,8 @@ namespace DeforestTheForest.EditorTools
             RainforestMist mist = new GameObject("RainforestMist").AddComponent<RainforestMist>();
             Apply(mist, so => Set(so, "follow", player.transform));
 
+            CampShop campShop = BuildCampShop(economy, tools, handCartPrefab);
+
             ForestZoneStreamer forest = new GameObject("ForestZones").AddComponent<ForestZoneStreamer>();
             Apply(forest, so =>
             {
@@ -628,7 +818,7 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "player", player.transform);
             });
 
-            BuildHud(rowPrefab, economy, upgrades, controller, interaction, carry, tools, gameManager, forest, viewCamera, cameraRest);
+            BuildHud(rowPrefab, shopRowPrefab, economy, upgrades, controller, interaction, carry, tools, gameManager, forest, viewCamera, cameraRest, campShop);
 
             new GameObject("EventSystem", typeof(EventSystem), typeof(UiInputModuleBootstrap));
 
@@ -649,6 +839,45 @@ namespace DeforestTheForest.EditorTools
             player.transform.position = new Vector3(0f, JungleEnvironmentBuilder.GroundY(0f, -8f) + 0.2f, -8f);
 
             JungleEnvironmentBuilder.ScatterUndergrowth();
+        }
+
+        private static CampShop BuildCampShop(EconomyManager economy, ToolController tools, GameObject handCartPrefab)
+        {
+            // Near spawn / sell pad in the camp clearing.
+            float x = -5f;
+            float z = -5f;
+            float y = JungleEnvironmentBuilder.GroundY(x, z);
+
+            GameObject shop = new GameObject("CampShop");
+            shop.transform.position = new Vector3(x, y, z);
+
+            BoxCollider hitbox = shop.AddComponent<BoxCollider>();
+            hitbox.size = new Vector3(2.2f, 2.2f, 2.2f);
+            hitbox.center = new Vector3(0f, 1.1f, 0f);
+
+            Prim(PrimitiveType.Cube, "Counter", shop.transform, new Vector3(0f, 0.55f, 0f), new Vector3(2f, 1.1f, 1.1f), _mHandle, false);
+            Prim(PrimitiveType.Cube, "Awning", shop.transform, new Vector3(0f, 1.45f, 0.15f), new Vector3(2.2f, 0.08f, 1.4f), _mPad, false);
+            Prim(PrimitiveType.Cylinder, "PostL", shop.transform, new Vector3(-0.85f, 0.9f, -0.35f), new Vector3(0.12f, 0.9f, 0.12f), _mHandle, false);
+            Prim(PrimitiveType.Cylinder, "PostR", shop.transform, new Vector3(0.85f, 0.9f, -0.35f), new Vector3(0.12f, 0.9f, 0.12f), _mHandle, false);
+
+            GameObject spawn = new GameObject("VehicleSpawnPoint");
+            spawn.transform.SetParent(shop.transform, false);
+            spawn.transform.localPosition = new Vector3(0f, 0.05f, 2.4f);
+
+            CampShop campShop = shop.AddComponent<CampShop>();
+            Apply(campShop, so =>
+            {
+                SetArray(so, "offers", ShopOffers.ToArray());
+                Set(so, "economyManager", economy);
+                Set(so, "toolController", tools);
+                Set(so, "vehicleSpawnPoint", spawn.transform);
+                Set(so, "defaultVehiclePrefab", handCartPrefab);
+                Set(so, "interactionPrompt", "[E] Open Camp Shop");
+                Set(so, "audioChannel", _channel);
+            });
+
+            SetLayer(shop, _layerInteractable);
+            return campShop;
         }
 
         private static void BuildSellZone(EconomyManager economy, UpgradeManager upgrades)
@@ -756,7 +985,8 @@ namespace DeforestTheForest.EditorTools
             });
             Apply(toolController, so =>
             {
-                SetArray(so, "unlockedTools", _axe, _spud);
+                // Carlo rule: start bare-handed. Axes / spud are camp-shop purchases.
+                SetArray(so, "unlockedTools", _hands);
                 Set(so, "cameraTransform", cameraObject.transform);
                 Set(so, "toolHitMask", toolMask);
                 Set(so, "toolRig", rig);
@@ -771,9 +1001,9 @@ namespace DeforestTheForest.EditorTools
             return player;
         }
 
-        private static void BuildHud(UpgradeRowUI rowPrefab, EconomyManager economy, UpgradeManager upgrades, FirstPersonController controller,
+        private static void BuildHud(UpgradeRowUI rowPrefab, CampShopRowUI shopRowPrefab, EconomyManager economy, UpgradeManager upgrades, FirstPersonController controller,
             PlayerInteractionController interaction, PlayerCarryController carry, ToolController tools, GameManager gameManager, ForestZoneStreamer forest,
-            Camera viewCamera, Transform cameraRest)
+            Camera viewCamera, Transform cameraRest, CampShop campShop)
         {
             Sprite rounded = UiSkinBuilder.Rounded();
             Color cream = new Color(0.93f, 0.95f, 0.90f, 1f);
@@ -928,9 +1158,9 @@ namespace DeforestTheForest.EditorTools
             Stretch(notice.rectTransform, 16f, 6f, 16f, 6f);
             noticeCard.gameObject.SetActive(false);
 
-            TextMeshProUGUI hint = Label("ControlsHint", gameplay, "WASD move    Shift sprint    1/2 tools    LMB use    E carry    RMB toss    Tab upgrades", 16f,
+            TextMeshProUGUI hint = Label("ControlsHint", gameplay, "WASD move    Shift sprint    LMB punch/chop    E interact/shop/carry    RMB toss    Tab upgrades", 16f,
                 TextAlignmentOptions.Center, new Color(0.93f, 0.95f, 0.90f, 0.45f));
-            Place(hint.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 8f), new Vector2(1200f, 24f));
+            Place(hint.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 8f), new Vector2(1400f, 24f));
 
             Image panel = Box("UpgradeMenuPanel", gameplay, new Color(0.04f, 0.07f, 0.05f, 0.96f), rounded);
             panel.type = Image.Type.Sliced;
@@ -960,6 +1190,35 @@ namespace DeforestTheForest.EditorTools
             layout.childControlHeight = true;
             layout.childForceExpandWidth = true;
             layout.childForceExpandHeight = false;
+
+            Image shopPanel = Box("CampShopPanel", gameplay, new Color(0.04f, 0.07f, 0.05f, 0.96f), rounded);
+            shopPanel.type = Image.Type.Sliced;
+            shopPanel.raycastTarget = true;
+            Place(shopPanel.rectTransform, Mid, Mid, Vector2.zero, new Vector2(960f, 700f));
+            Image shopAccent = Box("Accent", shopPanel.transform, gold);
+            Place(shopAccent.rectTransform, TopLeft, TopLeft, new Vector2(28f, -22f), new Vector2(84f, 4f));
+            TextMeshProUGUI shopTitle = Label("Title", shopPanel.transform, "Camp Shop", 40f, TextAlignmentOptions.Left, cream);
+            shopTitle.fontStyle = FontStyles.Bold;
+            Place(shopTitle.rectTransform, TopLeft, TopLeft, new Vector2(28f, -32f), new Vector2(460f, 52f));
+            TextMeshProUGUI shopBalance = Label("BalanceText", shopPanel.transform, "$0", 30f, TextAlignmentOptions.Right, gold);
+            shopBalance.fontStyle = FontStyles.Bold;
+            Place(shopBalance.rectTransform, TopRight, TopRight, new Vector2(-108f, -36f), new Vector2(280f, 40f));
+            Button shopClose = MakeButton("CloseButton", shopPanel.transform, "X", 28f, out TextMeshProUGUI shopCloseLabel);
+            Image shopCloseImage = shopClose.GetComponent<Image>();
+            shopCloseImage.sprite = rounded;
+            shopCloseImage.type = Image.Type.Sliced;
+            shopCloseImage.color = new Color(0.16f, 0.20f, 0.16f, 1f);
+            shopCloseLabel.color = cream;
+            Place((RectTransform)shopClose.transform, TopRight, TopRight, new Vector2(-22f, -22f), new Vector2(64f, 52f));
+
+            RectTransform shopRows = MakeRect("RowsContainer", shopPanel.transform);
+            Stretch(shopRows, 28f, 28f, 28f, 112f);
+            VerticalLayoutGroup shopLayout = shopRows.gameObject.AddComponent<VerticalLayoutGroup>();
+            shopLayout.spacing = 12f;
+            shopLayout.childControlWidth = true;
+            shopLayout.childControlHeight = true;
+            shopLayout.childForceExpandWidth = true;
+            shopLayout.childForceExpandHeight = false;
 
             GameplayHudController hud = canvasObject.AddComponent<GameplayHudController>();
             Apply(hud, so =>
@@ -1023,7 +1282,28 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "rainforestIntro", intro);
             });
 
+            CampShopUI shopUi = canvasObject.AddComponent<CampShopUI>();
+            Apply(shopUi, so =>
+            {
+                Set(so, "campShop", campShop);
+                Set(so, "economyManager", economy);
+                Set(so, "playerController", controller);
+                Set(so, "menuRoot", shopPanel.gameObject);
+                Set(so, "rowsContainer", shopRows);
+                Set(so, "rowPrefab", shopRowPrefab);
+                Set(so, "balanceText", shopBalance);
+                Set(so, "titleText", shopTitle);
+                Set(so, "closeButton", shopClose);
+                Set(so, "rainforestIntro", intro);
+            });
+
+            if (campShop != null)
+            {
+                Apply(campShop, so => Set(so, "shopUiBehaviour", shopUi));
+            }
+
             panel.gameObject.SetActive(false);
+            shopPanel.gameObject.SetActive(false);
         }
 
         private static void AddSceneToBuildSettings()
