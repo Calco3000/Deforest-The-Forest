@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -8,7 +9,7 @@ namespace DeforestTheForest.EditorTools
     internal static class JungleEnvironmentBuilder
     {
         public const string TerrainObjectName = "JungleTerrain";
-        public const string SceneStamp = "JungleBuild_v3";
+        public const string SceneStamp = "JungleBuild_v4";
         private const string MeshFolder = VerticalSliceBuilder.Root + "/Prefabs/Environment/Meshes";
 
         private const string ArtRoot = VerticalSliceBuilder.Root + "/Art";
@@ -72,7 +73,10 @@ namespace DeforestTheForest.EditorTools
             ConfigureTexture(GroundTextureFolder + "Moss002_1K-JPG_NormalGL.jpg", TextureImporterType.NormalMap);
             ConfigureTexture(GroundTextureFolder + "Ground071_1K-JPG_NormalGL.jpg", TextureImporterType.NormalMap);
             ConfigureTexture(GroundTextureFolder + "Rock030_1K-JPG_NormalGL.jpg", TextureImporterType.NormalMap);
+            ConfigureTexture(ArtRoot + "/Textures/Bark/Bark012_1K-JPG_NormalGL.jpg", TextureImporterType.NormalMap);
             ConfigureTexture(CookiePath, TextureImporterType.Cookie);
+            PaintTrunks();
+            PrepareGroundCover();
         }
 
         public static Material TrunkBark => _bark;
@@ -151,11 +155,13 @@ namespace DeforestTheForest.EditorTools
             _terrain = terrainObject.GetComponent<Terrain>();
             _terrain.drawInstanced = true;
             _terrain.heightmapPixelError = 8f;
-            _terrain.basemapDistance = 260f;
-            _terrain.treeDistance = 340f;
-            _terrain.treeBillboardDistance = 150f;
-            _terrain.treeCrossFadeLength = 20f;
-            _terrain.treeMaximumFullLODCount = 50;
+            _terrain.basemapDistance = 280f;
+            _terrain.treeDistance = 520f;
+            _terrain.treeBillboardDistance = 70f;
+            _terrain.treeCrossFadeLength = 18f;
+            _terrain.treeMaximumFullLODCount = 40;
+            _terrain.detailObjectDistance = 90f;
+            _terrain.detailObjectDensity = 1f;
         }
 
         public static Terrain ActiveTerrain => _terrain;
@@ -178,8 +184,8 @@ namespace DeforestTheForest.EditorTools
             RenderSettings.sun = sun;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogColor = new Color(0.26f, 0.34f, 0.30f);
-            RenderSettings.fogDensity = 0.0042f;
+            RenderSettings.fogColor = new Color(0.55f, 0.66f, 0.52f);
+            RenderSettings.fogDensity = 0.0065f;
 
             RenderSettings.ambientMode = AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = new Color(0.24f, 0.33f, 0.29f);
@@ -415,54 +421,234 @@ namespace DeforestTheForest.EditorTools
             data.treePrototypes = prototypes;
 
             System.Random random = new System.Random(1337);
-            List<TreeInstance> instances = new List<TreeInstance>();
-            const float spacing = 12f;
-            int cells = Mathf.FloorToInt(TerrainSize / spacing);
+            List<TreeInstance> instances = new List<TreeInstance>(100000);
+            const int cells = 318;
+            float spacing = TerrainSize / cells;
 
             for (int cz = 0; cz < cells; cz++)
             {
                 for (int cx = 0; cx < cells; cx++)
                 {
-                    float wx = -TerrainSize * 0.5f + (cx + (float)random.NextDouble()) * spacing;
-                    float wz = -TerrainSize * 0.5f + (cz + (float)random.NextDouble()) * spacing;
-                    float distance = Vector2.Distance(new Vector2(wx, wz), ClearingCenter);
-                    if (distance < ClearingFlatRadius + 5f)
-                    {
-                        continue;
-                    }
-
-                    float cluster = Mathf.Lerp(0.45f, 1f, Noise(wx, wz, 1f / 45f, 2, 23f));
-                    if ((float)random.NextDouble() > cluster)
-                    {
-                        continue;
-                    }
-
-                    float u = (wx + TerrainSize * 0.5f) / TerrainSize;
-                    float v = (wz + TerrainSize * 0.5f) / TerrainSize;
-                    if (data.GetSteepness(u, v) > 42f)
-                    {
-                        continue;
-                    }
-
-                    int proto = random.Next(specs.Length);
-                    float height = Mathf.Lerp(specs[proto].MinHeight, specs[proto].MaxHeight, (float)random.NextDouble());
-                    float wide = height * Mathf.Lerp(0.9f, 1.25f, (float)random.NextDouble());
-
-                    instances.Add(new TreeInstance
-                    {
-                        position = new Vector3(u, 0f, v),
-                        prototypeIndex = proto,
-                        widthScale = wide,
-                        heightScale = height,
-                        rotation = (float)random.NextDouble() * Mathf.PI * 2f,
-                        color = Color.white,
-                        lightmapColor = Color.white
-                    });
+                    float wx = -TerrainSize * 0.5f + (cx + 0.5f) * spacing;
+                    float wz = -TerrainSize * 0.5f + (cz + 0.5f) * spacing;
+                    wx += ((float)random.NextDouble() - 0.5f) * spacing * 0.45f;
+                    wz += ((float)random.NextDouble() - 0.5f) * spacing * 0.45f;
+                    TryAddTree(data, instances, random, specs, wx, wz, allowSkip: true);
                 }
             }
 
+            int guard = 0;
+            while (instances.Count < 100000 && guard < 250000)
+            {
+                guard++;
+                float wx = Mathf.Lerp(-TerrainSize * 0.48f, TerrainSize * 0.48f, (float)random.NextDouble());
+                float wz = Mathf.Lerp(-TerrainSize * 0.48f, TerrainSize * 0.48f, (float)random.NextDouble());
+                TryAddTree(data, instances, random, specs, wx, wz, allowSkip: false);
+            }
+
             data.SetTreeInstances(instances.ToArray(), true);
+            ScatterGroundCover(data);
             Debug.Log($"[Deforest] Jungle terrain is {TerrainSize:0} m across with {instances.Count} background trees.");
+        }
+
+        private static void TryAddTree(TerrainData data, List<TreeInstance> instances, System.Random random, TreeSpec[] specs, float wx, float wz, bool allowSkip)
+        {
+            if (instances.Count >= 100000)
+            {
+                return;
+            }
+
+            float distance = Vector2.Distance(new Vector2(wx, wz), ClearingCenter);
+            if (distance < ClearingFlatRadius + 4f)
+            {
+                return;
+            }
+
+            if (allowSkip && random.NextDouble() < 0.03)
+            {
+                return;
+            }
+
+            float u = (wx + TerrainSize * 0.5f) / TerrainSize;
+            float v = (wz + TerrainSize * 0.5f) / TerrainSize;
+            if (u <= 0.01f || u >= 0.99f || v <= 0.01f || v >= 0.99f)
+            {
+                return;
+            }
+
+            if (data.GetSteepness(u, v) > 48f)
+            {
+                return;
+            }
+
+            int proto = random.Next(specs.Length);
+            float height = Mathf.Lerp(specs[proto].MinHeight, specs[proto].MaxHeight, (float)random.NextDouble());
+            float wide = height * Mathf.Lerp(0.85f, 1.2f, (float)random.NextDouble());
+            instances.Add(new TreeInstance
+            {
+                position = new Vector3(u, 0f, v),
+                prototypeIndex = proto,
+                widthScale = wide,
+                heightScale = height,
+                rotation = (float)random.NextDouble() * Mathf.PI * 2f,
+                color = Color.white,
+                lightmapColor = Color.white
+            });
+        }
+
+        private static void PaintTrunks()
+        {
+            Texture2D albedo = AssetDatabase.LoadAssetAtPath<Texture2D>(ArtRoot + "/Textures/Bark/Bark012_1K-JPG_Color.jpg");
+            Texture2D normal = AssetDatabase.LoadAssetAtPath<Texture2D>(ArtRoot + "/Textures/Bark/Bark012_1K-JPG_NormalGL.jpg");
+            if (albedo == null)
+            {
+                return;
+            }
+
+            Paint(_bark, albedo, normal, new Vector2(1.1f, 2.6f), 0.16f, new Color(0.72f, 0.64f, 0.52f));
+            Paint(_barkDark, albedo, normal, new Vector2(1.3f, 3f), 0.1f, new Color(0.45f, 0.36f, 0.28f));
+            Paint(_woodInner, albedo, null, new Vector2(1f, 1.6f), 0.22f, new Color(0.85f, 0.72f, 0.5f));
+        }
+
+        private static void Paint(Material material, Texture2D albedo, Texture2D normal, Vector2 scale, float smoothness, Color tint)
+        {
+            if (material == null)
+            {
+                return;
+            }
+
+            material.color = tint;
+            material.mainTexture = albedo;
+            material.mainTextureScale = scale;
+            if (normal != null)
+            {
+                material.SetTexture("_BumpMap", normal);
+                material.SetTextureScale("_BumpMap", scale);
+                material.EnableKeyword("_NORMALMAP");
+            }
+
+            material.SetFloat("_Glossiness", smoothness);
+            material.SetFloat("_Metallic", 0f);
+            material.enableInstancing = true;
+            EditorUtility.SetDirty(material);
+        }
+
+        private static void PrepareGroundCover()
+        {
+            string colorPath = ArtRoot + "/Textures/Foliage/Foliage005_1K-JPG_Color.jpg";
+            string opacityPath = ArtRoot + "/Textures/Foliage/Foliage005_1K-JPG_Opacity.jpg";
+            string outputPath = ArtRoot + "/Textures/Foliage/Foliage005_ColorAlpha.png";
+            TextureImporter colorImporter = AssetImporter.GetAtPath(colorPath) as TextureImporter;
+            TextureImporter opacityImporter = AssetImporter.GetAtPath(opacityPath) as TextureImporter;
+            if (colorImporter == null || opacityImporter == null)
+            {
+                return;
+            }
+
+            bool changed = false;
+            if (!colorImporter.isReadable)
+            {
+                colorImporter.isReadable = true;
+                changed = true;
+            }
+
+            if (!opacityImporter.isReadable)
+            {
+                opacityImporter.isReadable = true;
+                changed = true;
+            }
+
+            if (changed)
+            {
+                colorImporter.SaveAndReimport();
+                opacityImporter.SaveAndReimport();
+            }
+
+            Texture2D color = AssetDatabase.LoadAssetAtPath<Texture2D>(colorPath);
+            Texture2D opacity = AssetDatabase.LoadAssetAtPath<Texture2D>(opacityPath);
+            if (color == null || opacity == null)
+            {
+                return;
+            }
+
+            int width = color.width;
+            int height = color.height;
+            Color[] colors = color.GetPixels();
+            Color[] mask = opacity.GetPixels();
+            int count = Mathf.Min(colors.Length, mask.Length);
+            for (int i = 0; i < count; i++)
+            {
+                colors[i].a = mask[i].grayscale;
+            }
+
+            Texture2D combined = new Texture2D(width, height, TextureFormat.RGBA32, false);
+            combined.SetPixels(colors);
+            combined.Apply();
+            string absolute = Path.Combine(Directory.GetParent(Application.dataPath).FullName, outputPath.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(Path.GetDirectoryName(absolute) ?? Application.dataPath);
+            File.WriteAllBytes(absolute, combined.EncodeToPNG());
+            Object.DestroyImmediate(combined);
+            AssetDatabase.ImportAsset(outputPath, ImportAssetOptions.ForceUpdate);
+            TextureImporter output = AssetImporter.GetAtPath(outputPath) as TextureImporter;
+            if (output != null)
+            {
+                output.textureType = TextureImporterType.Default;
+                output.alphaIsTransparency = true;
+                output.mipmapEnabled = true;
+                output.wrapMode = TextureWrapMode.Clamp;
+                output.SaveAndReimport();
+            }
+        }
+
+        private static void ScatterGroundCover(TerrainData data)
+        {
+            Texture2D billboard = AssetDatabase.LoadAssetAtPath<Texture2D>(ArtRoot + "/Textures/Foliage/Foliage005_ColorAlpha.png");
+            if (billboard == null)
+            {
+                return;
+            }
+
+            DetailPrototype plant = new DetailPrototype
+            {
+                prototypeTexture = billboard,
+                usePrototypeMesh = false,
+                renderMode = DetailRenderMode.GrassBillboard,
+                healthyColor = new Color(0.72f, 0.86f, 0.55f),
+                dryColor = new Color(0.42f, 0.55f, 0.28f),
+                minWidth = 0.9f,
+                maxWidth = 1.8f,
+                minHeight = 1.1f,
+                maxHeight = 2.4f,
+                noiseSpread = 0.45f
+            };
+            data.detailPrototypes = new[] { plant };
+            const int resolution = 512;
+            data.SetDetailResolution(resolution, 16);
+            int[,] layer = new int[resolution, resolution];
+            float step = TerrainSize / resolution;
+            for (int z = 0; z < resolution; z++)
+            {
+                for (int x = 0; x < resolution; x++)
+                {
+                    float wx = -TerrainSize * 0.5f + (x + 0.5f) * step;
+                    float wz = -TerrainSize * 0.5f + (z + 0.5f) * step;
+                    float distance = Vector2.Distance(new Vector2(wx, wz), ClearingCenter);
+                    if (distance < ClearingFlatRadius)
+                    {
+                        continue;
+                    }
+
+                    float cover = Noise(wx, wz, 1f / 18f, 2, 4f);
+                    if (cover < 0.38f)
+                    {
+                        continue;
+                    }
+
+                    layer[z, x] = cover > 0.72f ? 4 : cover > 0.55f ? 2 : 1;
+                }
+            }
+
+            data.SetDetailLayer(0, 0, 0, layer);
         }
 
         private static TerrainLayer MakeLayer(string assetName, string textureId, float tileSize, float smoothness)

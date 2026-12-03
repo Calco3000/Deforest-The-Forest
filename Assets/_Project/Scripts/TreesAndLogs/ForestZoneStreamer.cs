@@ -49,6 +49,8 @@ namespace DeforestTheForest.TreesAndLogs
         [SerializeField] private float activeRadius = 135f;
         [SerializeField] private float disableRadius = 170f;
 
+        public const int ClearGoal = 100000;
+
         private readonly List<TrackedTree> _trees = new List<TrackedTree>();
         private readonly List<Vector2> _occupied = new List<Vector2>();
         private int _nextZone;
@@ -60,6 +62,8 @@ namespace DeforestTheForest.TreesAndLogs
         public int TreesFelled => _felled;
         public int LogsBuckled => _logs;
         public int ZonesUnlocked => _nextZone;
+
+        private bool _runtimeTerrainReady;
 
         public event Action<int, int, string> OnProgressChanged;
 
@@ -77,6 +81,7 @@ namespace DeforestTheForest.TreesAndLogs
 
         private void Start()
         {
+            EnsureRuntimeTerrain();
             TryUnlock(null);
             OnProgressChanged?.Invoke(_felled, _logs, null);
         }
@@ -93,9 +98,75 @@ namespace DeforestTheForest.TreesAndLogs
             RefreshActivity();
         }
 
+        private void EnsureRuntimeTerrain()
+        {
+            if (_runtimeTerrainReady || terrain == null || terrain.terrainData == null)
+            {
+                return;
+            }
+
+            terrain.terrainData = Instantiate(terrain.terrainData);
+            _runtimeTerrainReady = true;
+        }
+
+        private int ClearTerrainAround(Vector3 world)
+        {
+            EnsureRuntimeTerrain();
+            if (terrain == null || terrain.terrainData == null)
+            {
+                return 0;
+            }
+
+            TerrainData data = terrain.terrainData;
+            TreeInstance[] source = data.treeInstances;
+            if (source == null || source.Length == 0)
+            {
+                return 0;
+            }
+
+            Vector3 origin = terrain.transform.position;
+            Vector3 size = data.size;
+            const float radius = 12f;
+            float radiusSqr = radius * radius;
+            List<TreeInstance> keep = new List<TreeInstance>(source.Length);
+            int removed = 0;
+            for (int i = 0; i < source.Length; i++)
+            {
+                TreeInstance inst = source[i];
+                float x = origin.x + inst.position.x * size.x;
+                float z = origin.z + inst.position.z * size.z;
+                float dx = x - world.x;
+                float dz = z - world.z;
+                if (dx * dx + dz * dz <= radiusSqr)
+                {
+                    removed++;
+                }
+                else
+                {
+                    keep.Add(inst);
+                }
+            }
+
+            if (removed > 0)
+            {
+                data.SetTreeInstances(keep.ToArray(), true);
+            }
+
+            return removed;
+        }
+
         private void HandleAnyFelled(ChopableTree tree)
         {
             _felled++;
+            if (tree != null)
+            {
+                _felled += ClearTerrainAround(tree.transform.position);
+            }
+
+            if (_felled > ClearGoal)
+            {
+                _felled = ClearGoal;
+            }
             if (gameManager != null)
             {
                 gameManager.AddXp(xpPerFelledTree);

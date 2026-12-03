@@ -56,6 +56,8 @@ namespace DeforestTheForest.UI
         [SerializeField] private TMP_Text holdingText;
         [SerializeField] private TMP_Text noticeText;
         [SerializeField] private CanvasGroup noticeGroup;
+        [SerializeField] private Image forestProgressFill;
+        [SerializeField] private TMP_Text forestProgressText;
 
         private float _saleToastTimer;
         private float _moneyPunch;
@@ -501,6 +503,21 @@ namespace DeforestTheForest.UI
             if (logsText != null && forestZones != null)
             {
                 logsText.text = forestZones.LogsBuckled.ToString();
+            }
+
+            if (forestZones != null)
+            {
+                float goal = Mathf.Max(1, ForestZoneStreamer.ClearGoal);
+                float amount = Mathf.Clamp01(forestZones.TreesFelled / goal);
+                if (forestProgressFill != null)
+                {
+                    forestProgressFill.fillAmount = amount;
+                }
+
+                if (forestProgressText != null)
+                {
+                    forestProgressText.text = $"{forestZones.TreesFelled:N0} / {ForestZoneStreamer.ClearGoal:N0}";
+                }
             }
         }
     }

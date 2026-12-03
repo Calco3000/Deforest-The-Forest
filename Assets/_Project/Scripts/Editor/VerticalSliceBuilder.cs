@@ -665,6 +665,8 @@ namespace DeforestTheForest.EditorTools
             GameObject cameraObject = new GameObject("Main Camera");
             cameraObject.tag = "MainCamera";
             cameraObject.transform.SetParent(shake, false);
+            cameraObject.transform.localPosition = new Vector3(0.42f, 0.22f, -2.55f);
+            cameraObject.transform.localRotation = Quaternion.Euler(12f, 0f, 0f);
             Camera camera = cameraObject.AddComponent<Camera>();
             viewCamera = camera;
             cameraRest = shake;
@@ -672,9 +674,9 @@ namespace DeforestTheForest.EditorTools
             camera.farClipPlane = 1600f;
             cameraObject.AddComponent<AudioListener>();
 
-            Transform holdAnchor = Child("HoldAnchor", shake, new Vector3(0.3f, -0.5f, 1.7f));
+            Transform holdAnchor = Child("HoldAnchor", player.transform, new Vector3(0.15f, 1.15f, 0.85f));
             holdAnchor.localRotation = Quaternion.Euler(80f, 0f, 0f);
-            Transform rigTransform = Child("ToolRig", shake, new Vector3(0.32f, -0.28f, 0.55f));
+            Transform rigTransform = Child("ToolRig", player.transform, new Vector3(0.34f, 1.2f, 0.55f));
             Transform socket = Child("ToolSocket", rigTransform, Vector3.zero);
 
             controller = player.AddComponent<FirstPersonController>();
@@ -733,6 +735,7 @@ namespace DeforestTheForest.EditorTools
             });
 
             SetLayer(player, _layerPlayer);
+            PlayerAvatarBuilder.Attach(player.transform, controller);
             return player;
         }
 
@@ -793,6 +796,18 @@ namespace DeforestTheForest.EditorTools
             gameplayGroup.alpha = 0f;
             gameplayGroup.interactable = false;
             gameplayGroup.blocksRaycasts = false;
+
+            Image progressCard = Box("ForestProgress", gameplay, card, rounded);
+            progressCard.type = Image.Type.Sliced;
+            Place(progressCard.rectTransform, TopMid, TopMid, new Vector2(0f, -16f), new Vector2(560f, 52f));
+            TextMeshProUGUI progressCaption = Label("ProgressCaption", progressCard.transform, "RAINFOREST CLEARED", 13f, TextAlignmentOptions.Left, muted);
+            Place(progressCaption.rectTransform, TopLeft, TopLeft, new Vector2(16f, -6f), new Vector2(220f, 18f));
+            TextMeshProUGUI progressText = Label("ProgressText", progressCard.transform, "0 / 100,000", 18f, TextAlignmentOptions.Right, gold);
+            progressText.fontStyle = FontStyles.Bold;
+            Place(progressText.rectTransform, TopRight, TopRight, new Vector2(-16f, -4f), new Vector2(260f, 22f));
+            RectTransform progressBar = Bar("ProgressBar", progressCard.transform, new Color(0f, 0f, 0f, 0.45f), new Color(0.42f, 0.78f, 0.38f, 1f), out Image progressFill);
+            Place(progressBar, BottomLeft, BottomLeft, new Vector2(14f, 8f), new Vector2(532f, 12f));
+            progressFill.fillAmount = 0f;
 
             Image crosshairX = Box("Crosshair", gameplay, new Color(1f, 1f, 1f, 0.9f));
             Place(crosshairX.rectTransform, Mid, Mid, Vector2.zero, new Vector2(18f, 2f));
@@ -862,7 +877,7 @@ namespace DeforestTheForest.EditorTools
 
             Image toastCard = Box("SaleToast", gameplay, card, rounded);
             toastCard.type = Image.Type.Sliced;
-            Place(toastCard.rectTransform, TopMid, TopMid, new Vector2(0f, -28f), new Vector2(520f, 64f));
+            Place(toastCard.rectTransform, TopMid, TopMid, new Vector2(0f, -78f), new Vector2(520f, 64f));
             CanvasGroup toastGroup = toastCard.gameObject.AddComponent<CanvasGroup>();
             toastGroup.blocksRaycasts = false;
             toastGroup.interactable = false;
@@ -873,7 +888,7 @@ namespace DeforestTheForest.EditorTools
 
             Image noticeCard = Box("Notice", gameplay, card, rounded);
             noticeCard.type = Image.Type.Sliced;
-            Place(noticeCard.rectTransform, TopMid, TopMid, new Vector2(0f, -104f), new Vector2(720f, 52f));
+            Place(noticeCard.rectTransform, TopMid, TopMid, new Vector2(0f, -150f), new Vector2(720f, 52f));
             CanvasGroup noticeGroup = noticeCard.gameObject.AddComponent<CanvasGroup>();
             noticeGroup.blocksRaycasts = false;
             noticeGroup.interactable = false;
@@ -943,6 +958,8 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "holdingText", holding);
                 Set(so, "noticeText", notice);
                 Set(so, "noticeGroup", noticeGroup);
+                Set(so, "forestProgressFill", progressFill);
+                Set(so, "forestProgressText", progressText);
             });
 
             RainforestIntro intro = canvasObject.AddComponent<RainforestIntro>();

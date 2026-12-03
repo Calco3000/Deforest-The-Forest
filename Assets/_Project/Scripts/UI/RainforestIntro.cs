@@ -30,6 +30,8 @@ namespace DeforestTheForest.UI
         [SerializeField] private float flyDuration = 2.6f;
         [SerializeField] private float hudFadeDuration = 0.7f;
         [SerializeField] private Vector2 campCenter = new Vector2(3f, -6f);
+        [SerializeField] private Vector3 gameplayCameraLocalPosition = new Vector3(0.42f, 0.22f, -2.55f);
+        [SerializeField] private Vector3 gameplayCameraLocalEuler = new Vector3(12f, 0f, 0f);
 
         private Phase _phase = Phase.Menu;
         private float _orbitAngle = 28f;
@@ -138,8 +140,8 @@ namespace DeforestTheForest.UI
                 elapsed += Time.deltaTime;
                 float t = Mathf.Clamp01(elapsed / duration);
                 float eased = Smooth(Smooth(t));
-                Vector3 endPos = cameraRestParent.position;
-                Quaternion endRot = cameraRestParent.rotation;
+                Vector3 endPos = cameraRestParent.TransformPoint(gameplayCameraLocalPosition);
+                Quaternion endRot = cameraRestParent.rotation * Quaternion.Euler(gameplayCameraLocalEuler);
                 Vector3 pos = Vector3.Lerp(startPos, endPos, eased);
                 pos.y += Mathf.Sin(eased * Mathf.PI) * 12f;
                 cam.position = pos;
@@ -148,8 +150,8 @@ namespace DeforestTheForest.UI
             }
 
             cam.SetParent(cameraRestParent, false);
-            cam.localPosition = Vector3.zero;
-            cam.localRotation = Quaternion.identity;
+            cam.localPosition = gameplayCameraLocalPosition;
+            cam.localRotation = Quaternion.Euler(gameplayCameraLocalEuler);
 
             _phase = Phase.Done;
             if (playerController != null)
@@ -188,13 +190,14 @@ namespace DeforestTheForest.UI
                 return;
             }
 
+            Vector2 grove = new Vector2(58f, 22f);
             float radians = _orbitAngle * Mathf.Deg2Rad;
-            float x = campCenter.x + Mathf.Sin(radians) * 96f;
-            float z = campCenter.y + Mathf.Cos(radians) * 96f;
+            float x = grove.x + Mathf.Sin(radians) * 34f;
+            float z = grove.y + Mathf.Cos(radians) * 34f;
             float ground = SampleGround(x, z);
-            float lookGround = SampleGround(campCenter.x, campCenter.y);
-            Vector3 position = new Vector3(x, ground + 36f, z);
-            Vector3 look = new Vector3(campCenter.x, lookGround + 22f, campCenter.y);
+            float lookGround = SampleGround(grove.x, grove.y);
+            Vector3 position = new Vector3(x, ground + 11f, z);
+            Vector3 look = new Vector3(grove.x, lookGround + 6f, grove.y);
             Transform cam = viewCamera.transform;
             cam.position = position;
             cam.rotation = Quaternion.LookRotation((look - position).normalized, Vector3.up);

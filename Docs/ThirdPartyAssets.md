@@ -27,7 +27,7 @@ Used files (FBX, flat-colour materials; the builder replaces the materials with 
 - Source: https://ambientcg.com
 - Author: ambientCG (Lennart Demes and contributors)
 - License: Creative Commons CC0 1.0 Universal, https://docs.ambientcg.com/license/
-- Files: 1K-JPG `Color` and `NormalGL` maps, in `Assets/_Project/Art/Textures/Ground/`.
+- Files: 1K-JPG `Color` and `NormalGL` maps, in `Assets/_Project/Art/Textures/Ground/`. Bark012 (trunk albedo and normal) is in `Assets/_Project/Art/Textures/Bark/`. Foliage005 (understory billboard, color plus opacity) is in `Assets/_Project/Art/Textures/Foliage/`.
 
 | Asset | URL | Terrain layer |
 | --- | --- | --- |
@@ -35,6 +35,15 @@ Used files (FBX, flat-colour materials; the builder replaces the materials with 
 | Moss002 | https://ambientcg.com/a/Moss002 | Moss patches |
 | Ground071 | https://ambientcg.com/a/Ground071 | Mud (clearing and wet patches) |
 | Rock030 | https://ambientcg.com/a/Rock030 | Rock (steep slopes) |
+| Bark012 | https://ambientcg.com/a/Bark012 | Tree trunks |
+| Foliage005 | https://ambientcg.com/a/Foliage005 | Forest-floor plants |
+
+## Player: Kenney Animated Characters Protagonists
+
+- Source: https://kenney.nl/assets/animated-characters-protagonists (mirror used for the zip: OpenGameArt, same CC0 pack)
+- Author: Kenney (www.kenney.nl)
+- License: Creative Commons Zero (CC0 1.0). `License.txt` is kept in `Assets/_Project/Art/Models/Player/`.
+- Used files: `character-medium.fbx`, `idle.fbx`, `walk.fbx`, `run.fbx`, skin `adventurer.png`.
 
 ## Generated in this repository
 
