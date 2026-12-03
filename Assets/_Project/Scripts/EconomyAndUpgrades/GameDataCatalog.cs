@@ -4,8 +4,8 @@ using DeforestTheForest.TreesAndLogs;
 namespace DeforestTheForest.EconomyAndUpgrades
 {
     /// <summary>
-    /// Step 1 seed data for trees, vehicles, and recipes. Use when creating ScriptableObject assets
-    /// in the editor builder or when applying catalog defaults at authoring time.
+    /// Step 1 seed data for trees, vehicles, machines, and factory recipes. Use when creating
+    /// ScriptableObject assets in the editor builder or when applying catalog defaults at authoring time.
     /// </summary>
     public static class GameDataCatalog
     {
@@ -111,6 +111,41 @@ namespace DeforestTheForest.EconomyAndUpgrades
             }
         }
 
+        public readonly struct MachineSeed
+        {
+            public readonly string MachineId;
+            public readonly string DisplayName;
+            public readonly string Description;
+            public readonly MachineRole Role;
+            public readonly double BasePurchaseCost;
+            public readonly float BaseCycleSeconds;
+            public readonly float OutputValueMultiplier;
+            public readonly int InputCapacity;
+            public readonly string BoundRecipeId;
+
+            public MachineSeed(
+                string machineId,
+                string displayName,
+                string description,
+                MachineRole role,
+                double basePurchaseCost,
+                float baseCycleSeconds,
+                float outputValueMultiplier,
+                int inputCapacity,
+                string boundRecipeId = null)
+            {
+                MachineId = machineId;
+                DisplayName = displayName;
+                Description = description;
+                Role = role;
+                BasePurchaseCost = basePurchaseCost;
+                BaseCycleSeconds = baseCycleSeconds;
+                OutputValueMultiplier = outputValueMultiplier;
+                InputCapacity = inputCapacity;
+                BoundRecipeId = boundRecipeId;
+            }
+        }
+
         /// <summary>Oak → Pine → Redwood → Ironwood progression species.</summary>
         public static readonly TreeSeed[] Trees =
         {
@@ -140,6 +175,21 @@ namespace DeforestTheForest.EconomyAndUpgrades
             new RecipeSeed("paper", "Paper", "Pulped planks pressed into paper.", 3.5f, RecipeInputKind.Plank, 2, 30d),
             new RecipeSeed("furniture", "Furniture", "Finished goods from quality planks.", 5f, RecipeInputKind.Plank, 3, 95d),
             new RecipeSeed("bio_fuel", "Bio-Fuel", "Refined fuel distilled from raw logs.", 6f, RecipeInputKind.RawLog, 4, 40d)
+        };
+
+        /// <summary>
+        /// Factory / automation machines. Cycle times for recipe-bound units match Step 1 craft times.
+        /// </summary>
+        public static readonly MachineSeed[] Machines =
+        {
+            new MachineSeed("auto_debarker_mk1", "Auto-Debarker Mk.1", "Automatically strips bark off raw logs.", MachineRole.AutoDebarker, 150d, 4f, 1f, 4),
+            new MachineSeed("sawmill_mk1", "Sawmill Mk.1", "Mills raw logs into planks (2s / 2 logs / $10).", MachineRole.Sawmill, 400d, 2f, 1f, 4, "planks"),
+            new MachineSeed("conveyor_straight", "Conveyor", "Moves logs between machines.", MachineRole.Conveyor, 75d, 1f, 1f, 1),
+            new MachineSeed("wood_chipper", "Wood Chipper", "Splits raw logs into firewood (1.5s / 1 log / $3).", MachineRole.WoodChipper, 250d, 1.5f, 1f, 3, "firewood"),
+            new MachineSeed("paper_press", "Paper Press", "Presses planks into paper (3.5s / 2 planks / $30).", MachineRole.Sawmill, 900d, 3.5f, 1f, 2, "paper"),
+            new MachineSeed("furniture_workshop", "Furniture Workshop", "Builds furniture from planks (5s / 3 planks / $95).", MachineRole.Sawmill, 1800d, 5f, 1f, 3, "furniture"),
+            new MachineSeed("bio_fuel_refinery", "Bio-Fuel Refinery", "Distills raw logs into bio-fuel (6s / 4 logs / $40).", MachineRole.WoodChipper, 2200d, 6f, 1f, 4, "bio_fuel"),
+            new MachineSeed("processing_bay", "Processing Bay", "Unload / staging bay (1.45 cost growth with vehicles).", MachineRole.Bay, 500d, 3f, 1f, 8)
         };
     }
 }

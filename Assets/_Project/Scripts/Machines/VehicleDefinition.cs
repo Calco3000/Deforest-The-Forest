@@ -54,6 +54,28 @@ namespace DeforestTheForest.Machines
             return Math.Ceiling(ProgressionFormulas.GetScaledCost(basePurchaseCost, costGrowthFactor, Math.Max(0, ownedCount)));
         }
 
+        /// <summary>Applies a catalog vehicle seed (Pickup → Mega Saw-Crawler).</summary>
+        public void ApplySeed(
+            string id,
+            string name,
+            string seedDescription,
+            double purchaseCost,
+            float workSeconds,
+            float unloadSeconds,
+            int capacity,
+            float speed)
+        {
+            vehicleId = id;
+            displayName = name;
+            description = seedDescription;
+            basePurchaseCost = purchaseCost;
+            costGrowthFactor = ProgressionFormulas.VehicleMachineBayGrowthFactor;
+            workDurationSeconds = workSeconds;
+            unloadDurationSeconds = unloadSeconds;
+            cargoCapacity = capacity;
+            moveSpeed = speed;
+        }
+
         private void OnValidate()
         {
             if (basePurchaseCost < 1d) basePurchaseCost = 1d;

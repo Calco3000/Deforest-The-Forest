@@ -170,7 +170,7 @@ namespace DeforestTheForest.UI
         {
             if (moneyText != null)
             {
-                moneyText.text = CurrencyFormatter.Format(newBalance);
+                moneyText.text = NumberFormatter.FormatCurrency(newBalance);
             }
 
             if (delta > 0d)
@@ -243,7 +243,7 @@ namespace DeforestTheForest.UI
                 return;
             }
 
-            saleToastText.text = $"+{CurrencyFormatter.Format(amount)}  {itemName}";
+            saleToastText.text = $"+{NumberFormatter.FormatCurrency(amount)}  {itemName}";
             SetToastVisible(true);
             _saleToastTimer = saleToastDuration;
             _moneyPunch = 1f;
@@ -487,7 +487,7 @@ namespace DeforestTheForest.UI
         {
             if (levelText != null)
             {
-                levelText.text = $"Lv {_level}";
+                levelText.text = $"Lv {_level}  ({NumberFormatter.FormatXpProgress(_xp, _xpRequired)})";
             }
 
             if (xpFillImage != null)
