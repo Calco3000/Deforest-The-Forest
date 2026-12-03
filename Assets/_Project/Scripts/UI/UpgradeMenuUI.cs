@@ -21,6 +21,7 @@ namespace DeforestTheForest.UI
         [SerializeField] private UpgradeRowUI rowPrefab;
         [SerializeField] private TMP_Text balanceText;
         [SerializeField] private Button closeButton;
+        [SerializeField] private RainforestIntro rainforestIntro;
 
         [Header("Input")]
         [SerializeField] private KeyCode toggleKey = KeyCode.Tab;
@@ -80,8 +81,15 @@ namespace DeforestTheForest.UI
             SetMenuOpen(false);
         }
 
+        private bool GameplayLive => rainforestIntro == null || rainforestIntro.HandoffComplete;
+
         private void Update()
         {
+            if (!GameplayLive)
+            {
+                return;
+            }
+
             if (GameInput.GetKeyDown(toggleKey) || GameInput.GetKeyDown(alternateToggleKey))
             {
                 SetMenuOpen(!_isOpen);
@@ -104,6 +112,11 @@ namespace DeforestTheForest.UI
 
         public void SetMenuOpen(bool open)
         {
+            if (open && !GameplayLive)
+            {
+                return;
+            }
+
             _isOpen = open;
 
             if (menuRoot != null)
@@ -113,7 +126,7 @@ namespace DeforestTheForest.UI
 
             if (playerController != null)
             {
-                playerController.SetInputLocked(_isOpen);
+                playerController.SetInputLocked(_isOpen || !GameplayLive);
             }
 
             if (_isOpen)

@@ -5,6 +5,7 @@ using DeforestTheForest.Core;
 using DeforestTheForest.EconomyAndUpgrades;
 using DeforestTheForest.Player;
 using DeforestTheForest.Tools;
+using DeforestTheForest.TreesAndLogs;
 
 namespace DeforestTheForest.UI
 {
@@ -42,9 +43,26 @@ namespace DeforestTheForest.UI
 
         [Header("Sale Toast")]
         [SerializeField] private TMP_Text saleToastText;
+        [SerializeField] private CanvasGroup saleToastGroup;
         [SerializeField] private float saleToastDuration = 2.5f;
 
+        [Header("Progress")]
+        [SerializeField] private GameManager gameManager;
+        [SerializeField] private ForestZoneStreamer forestZones;
+        [SerializeField] private TMP_Text levelText;
+        [SerializeField] private Image xpFillImage;
+        [SerializeField] private TMP_Text felledText;
+        [SerializeField] private TMP_Text logsText;
+        [SerializeField] private TMP_Text holdingText;
+        [SerializeField] private TMP_Text noticeText;
+        [SerializeField] private CanvasGroup noticeGroup;
+
         private float _saleToastTimer;
+        private float _moneyPunch;
+        private float _noticeTimer;
+        private int _level = 1;
+        private double _xp;
+        private double _xpRequired = 1d;
 
         private void OnEnable()
         {
@@ -62,6 +80,17 @@ namespace DeforestTheForest.UI
             if (playerController != null)
             {
                 playerController.OnStaminaChanged += HandleStaminaChanged;
+            }
+
+            if (gameManager != null)
+            {
+                gameManager.OnXpChanged += HandleXpChanged;
+                gameManager.OnLevelChanged += HandleLevelChanged;
+            }
+
+            if (forestZones != null)
+            {
+                forestZones.OnProgressChanged += HandleForestProgress;
             }
         }
 
@@ -81,6 +110,17 @@ namespace DeforestTheForest.UI
             if (playerController != null)
             {
                 playerController.OnStaminaChanged -= HandleStaminaChanged;
+            }
+
+            if (gameManager != null)
+            {
+                gameManager.OnXpChanged -= HandleXpChanged;
+                gameManager.OnLevelChanged -= HandleLevelChanged;
+            }
+
+            if (forestZones != null)
+            {
+                forestZones.OnProgressChanged -= HandleForestProgress;
             }
         }
 
@@ -103,14 +143,25 @@ namespace DeforestTheForest.UI
 
             if (saleToastText != null)
             {
-                saleToastText.gameObject.SetActive(false);
+                SetToastVisible(false);
             }
+
+            if (noticeText != null)
+            {
+                SetNoticeVisible(false);
+            }
+
+            RefreshProgressLabels();
+            RefreshHolding();
         }
 
         private void Update()
         {
             UpdatePromptsAndDebarkBar();
             UpdateSaleToast();
+            UpdateNotice();
+            UpdateMoneyPunch();
+            RefreshHolding();
         }
 
         private void HandleMoneyChanged(double newBalance, double delta)
@@ -118,6 +169,42 @@ namespace DeforestTheForest.UI
             if (moneyText != null)
             {
                 moneyText.text = CurrencyFormatter.Format(newBalance);
+            }
+
+            if (delta > 0d)
+            {
+                _moneyPunch = 1f;
+            }
+        }
+
+        private void HandleXpChanged(double xp, double required)
+        {
+            _xp = xp;
+            _xpRequired = required > 0d ? required : 1d;
+            RefreshProgressLabels();
+        }
+
+        private void HandleLevelChanged(int level)
+        {
+            _level = level;
+            RefreshProgressLabels();
+        }
+
+        private void HandleForestProgress(int felled, int logs, string notice)
+        {
+            if (felledText != null)
+            {
+                felledText.text = felled.ToString();
+            }
+
+            if (logsText != null)
+            {
+                logsText.text = logs.ToString();
+            }
+
+            if (!string.IsNullOrEmpty(notice))
+            {
+                ShowNotice(notice);
             }
         }
 
@@ -154,9 +241,10 @@ namespace DeforestTheForest.UI
                 return;
             }
 
-            saleToastText.text = $"+{CurrencyFormatter.Format(amount)} ({itemName})";
-            saleToastText.gameObject.SetActive(true);
+            saleToastText.text = $"+{CurrencyFormatter.Format(amount)}  {itemName}";
+            SetToastVisible(true);
             _saleToastTimer = saleToastDuration;
+            _moneyPunch = 1f;
         }
 
         private void UpdatePromptsAndDebarkBar()
@@ -296,9 +384,123 @@ namespace DeforestTheForest.UI
             }
 
             _saleToastTimer -= Time.deltaTime;
+            if (saleToastGroup != null)
+            {
+                saleToastGroup.alpha = Mathf.Clamp01(_saleToastTimer / 0.4f);
+            }
+
             if (_saleToastTimer <= 0f)
             {
-                saleToastText.gameObject.SetActive(false);
+                SetToastVisible(false);
+            }
+        }
+
+        private void SetToastVisible(bool visible)
+        {
+            GameObject root = saleToastGroup != null ? saleToastGroup.gameObject : saleToastText.gameObject;
+            root.SetActive(true);
+            if (saleToastGroup != null)
+            {
+                saleToastGroup.alpha = visible ? 1f : 0f;
+            }
+            else
+            {
+                saleToastText.gameObject.SetActive(visible);
+            }
+        }
+
+        private void ShowNotice(string message)
+        {
+            if (noticeText == null)
+            {
+                return;
+            }
+
+            noticeText.text = message;
+            SetNoticeVisible(true);
+            _noticeTimer = 3.2f;
+        }
+
+        private void SetNoticeVisible(bool visible)
+        {
+            GameObject root = noticeGroup != null ? noticeGroup.gameObject : noticeText.gameObject;
+            root.SetActive(true);
+            if (noticeGroup != null)
+            {
+                noticeGroup.alpha = visible ? 1f : 0f;
+            }
+            else
+            {
+                noticeText.gameObject.SetActive(visible);
+            }
+        }
+
+        private void UpdateNotice()
+        {
+            if (_noticeTimer <= 0f || noticeText == null)
+            {
+                return;
+            }
+
+            _noticeTimer -= Time.deltaTime;
+            if (noticeGroup != null)
+            {
+                noticeGroup.alpha = Mathf.Clamp01(_noticeTimer / 0.45f);
+            }
+
+            if (_noticeTimer <= 0f)
+            {
+                SetNoticeVisible(false);
+            }
+        }
+
+        private void UpdateMoneyPunch()
+        {
+            if (moneyText == null || _moneyPunch <= 0f)
+            {
+                return;
+            }
+
+            _moneyPunch = Mathf.MoveTowards(_moneyPunch, 0f, Time.deltaTime * 2.4f);
+            float scale = 1f + Mathf.Sin(_moneyPunch * Mathf.PI) * 0.08f;
+            moneyText.rectTransform.localScale = new Vector3(scale, scale, 1f);
+        }
+
+        private void RefreshHolding()
+        {
+            if (holdingText == null)
+            {
+                return;
+            }
+
+            bool holding = carryController != null && carryController.IsCarrying;
+            holdingText.gameObject.SetActive(holding);
+            if (holding)
+            {
+                holdingText.text = "Log in hand";
+            }
+        }
+
+        private void RefreshProgressLabels()
+        {
+            if (levelText != null)
+            {
+                levelText.text = $"Lv {_level}";
+            }
+
+            if (xpFillImage != null)
+            {
+                xpFillImage.fillAmount = Mathf.Clamp01((float)(_xp / _xpRequired));
+            }
+
+            if (felledText != null && forestZones != null)
+            {
+                felledText.text = forestZones.TreesFelled.ToString();
+            }
+
+            if (logsText != null && forestZones != null)
+            {
+                logsText.text = forestZones.LogsBuckled.ToString();
             }
         }
     }

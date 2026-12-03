@@ -108,7 +108,8 @@ namespace DeforestTheForest.EditorTools
             GameObject mahoganyVisual = JungleEnvironmentBuilder.LoadEnvironmentPrefab("ChopVisual_tree_oak");
             GameObject cedarTree = SavePrefab("TreesAndLogs/ChopTree_JungleCedar", () => BuildTree("ChopTree_JungleCedar", _cedar, cedarVisual, 6.6f));
             GameObject mahoganyTree = SavePrefab("TreesAndLogs/ChopTree_Mahogany", () => BuildTree("ChopTree_Mahogany", _mahogany, mahoganyVisual, 8.8f));
-            GameObject rowPrefab = GetPrefab("UI/UpgradeRowUI", BuildUpgradeRow);
+            UiSkinBuilder.Ensure();
+            GameObject rowPrefab = SavePrefab("UI/UpgradeRowUI", BuildUpgradeRow);
             GameObject popupPrefab = GetPrefab("UI/WorldSpaceFeedbackText", BuildFeedbackText);
 
             bool needsScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) == null;
@@ -146,7 +147,7 @@ namespace DeforestTheForest.EditorTools
                 Root + "/Data", Root + "/Data/Audio", Root + "/Data/Tools", Root + "/Data/Trees", Root + "/Data/Upgrades",
                 Root + "/Data/Machines", Root + "/Data/Vehicles", Root + "/Data/Recipes",
                 Root + "/Data/Terrain", Root + "/Materials", Root + "/Prefabs", Root + "/Prefabs/Tools", Root + "/Prefabs/TreesAndLogs", Root + "/Prefabs/UI", Root + "/Prefabs/Environment", Root + "/Prefabs/Environment/Meshes",
-                Root + "/Scenes"
+                Root + "/Scenes", Root + "/Art/UI"
             };
 
             foreach (string folder in folders)
@@ -492,8 +493,9 @@ namespace DeforestTheForest.EditorTools
 
         private static GameObject BuildUpgradeRow()
         {
-            Image background = Box("UpgradeRowUI", null, new Color(0.12f, 0.16f, 0.12f, 1f));
-            background.gameObject.AddComponent<LayoutElement>().preferredHeight = 92f;
+            Image background = Box("UpgradeRowUI", null, new Color(0.10f, 0.14f, 0.11f, 1f), UiSkinBuilder.Rounded());
+            background.type = Image.Type.Sliced;
+            background.gameObject.AddComponent<LayoutElement>().preferredHeight = 96f;
             Transform row = background.transform;
 
             TextMeshProUGUI title = Label("TitleText", row, "Upgrade", 28f, TextAlignmentOptions.Left);
@@ -504,6 +506,12 @@ namespace DeforestTheForest.EditorTools
             Place(level.rectTransform, TopRight, TopRight, new Vector2(-200f, -12f), new Vector2(160f, 30f));
 
             Button buy = MakeButton("BuyButton", row, "$0", 26f, out TextMeshProUGUI cost);
+            Image buyImage = buy.GetComponent<Image>();
+            buyImage.sprite = UiSkinBuilder.Rounded();
+            buyImage.type = Image.Type.Sliced;
+            buyImage.color = new Color(0.82f, 0.66f, 0.30f, 1f);
+            cost.color = new Color(0.14f, 0.11f, 0.06f);
+            cost.fontStyle = FontStyles.Bold;
             Place((RectTransform)buy.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-14f, 0f), new Vector2(170f, 60f));
 
             UpgradeRowUI ui = background.gameObject.AddComponent<UpgradeRowUI>();
@@ -576,9 +584,19 @@ namespace DeforestTheForest.EditorTools
             BuildSellZone(economy, upgrades);
 
             GameObject player = BuildPlayer(upgrades, out FirstPersonController controller, out PlayerInteractionController interaction,
-                out PlayerCarryController carry, out ToolController tools);
+                out PlayerCarryController carry, out ToolController tools, out Camera viewCamera, out Transform cameraRest);
 
-            BuildHud(rowPrefab, economy, upgrades, controller, interaction, carry, tools);
+            ForestZoneStreamer forest = new GameObject("ForestZones").AddComponent<ForestZoneStreamer>();
+            Apply(forest, so =>
+            {
+                Set(so, "cedarPrefab", cedarTree);
+                Set(so, "mahoganyPrefab", mahoganyTree);
+                Set(so, "terrain", JungleEnvironmentBuilder.ActiveTerrain);
+                Set(so, "gameManager", gameManager);
+                Set(so, "player", player.transform);
+            });
+
+            BuildHud(rowPrefab, economy, upgrades, controller, interaction, carry, tools, gameManager, forest, viewCamera, cameraRest);
 
             new GameObject("EventSystem", typeof(EventSystem), typeof(UiInputModuleBootstrap));
 
@@ -630,7 +648,7 @@ namespace DeforestTheForest.EditorTools
         }
 
         private static GameObject BuildPlayer(UpgradeManager upgrades, out FirstPersonController controller, out PlayerInteractionController interaction,
-            out PlayerCarryController carry, out ToolController tools)
+            out PlayerCarryController carry, out ToolController tools, out Camera viewCamera, out Transform cameraRest)
         {
             GameObject player = new GameObject("Player");
             player.tag = "Player";
@@ -648,8 +666,10 @@ namespace DeforestTheForest.EditorTools
             cameraObject.tag = "MainCamera";
             cameraObject.transform.SetParent(shake, false);
             Camera camera = cameraObject.AddComponent<Camera>();
+            viewCamera = camera;
+            cameraRest = shake;
             camera.nearClipPlane = 0.05f;
-            camera.farClipPlane = 600f;
+            camera.farClipPlane = 1600f;
             cameraObject.AddComponent<AudioListener>();
 
             Transform holdAnchor = Child("HoldAnchor", shake, new Vector3(0.3f, -0.5f, 1.7f));
@@ -677,6 +697,7 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "cameraPivot", pivot);
                 Set(so, "cameraShakeTarget", shake);
                 Set(so, "upgradeManager", upgrades);
+                Set(so, "lockCursorOnStart", false);
             });
             Apply(rig, so =>
             {
@@ -716,8 +737,15 @@ namespace DeforestTheForest.EditorTools
         }
 
         private static void BuildHud(UpgradeRowUI rowPrefab, EconomyManager economy, UpgradeManager upgrades, FirstPersonController controller,
-            PlayerInteractionController interaction, PlayerCarryController carry, ToolController tools)
+            PlayerInteractionController interaction, PlayerCarryController carry, ToolController tools, GameManager gameManager, ForestZoneStreamer forest,
+            Camera viewCamera, Transform cameraRest)
         {
+            Sprite rounded = UiSkinBuilder.Rounded();
+            Color cream = new Color(0.93f, 0.95f, 0.90f, 1f);
+            Color muted = new Color(0.68f, 0.76f, 0.70f, 1f);
+            Color gold = new Color(0.95f, 0.82f, 0.46f, 1f);
+            Color card = new Color(0.05f, 0.08f, 0.06f, 0.90f);
+
             GameObject canvasObject = new GameObject("HUDCanvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             canvasObject.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
             CanvasScaler scaler = canvasObject.GetComponent<CanvasScaler>();
@@ -726,53 +754,161 @@ namespace DeforestTheForest.EditorTools
             scaler.matchWidthOrHeight = 0.5f;
             Transform canvas = canvasObject.transform;
 
-            Image crosshair = Box("Crosshair", canvas, new Color(1f, 1f, 1f, 0.85f));
-            Place(crosshair.rectTransform, Mid, Mid, Vector2.zero, new Vector2(6f, 6f));
+            RectTransform menu = MakeRect("MainMenu", canvas);
+            Stretch(menu, 0f, 0f, 0f, 0f);
+            Image scrim = Box("Scrim", menu, new Color(0.02f, 0.05f, 0.03f, 0.78f), UiSkinBuilder.Scrim());
+            scrim.rectTransform.anchorMin = Vector2.zero;
+            scrim.rectTransform.anchorMax = new Vector2(0f, 1f);
+            scrim.rectTransform.pivot = new Vector2(0f, 0.5f);
+            scrim.rectTransform.anchoredPosition = Vector2.zero;
+            scrim.rectTransform.sizeDelta = new Vector2(920f, 0f);
 
-            TextMeshProUGUI money = Label("MoneyText", canvas, "$0", 56f, TextAlignmentOptions.Left);
+            TextMeshProUGUI title = Label("GameTitle", menu, "Deforest the Forest", 68f, TextAlignmentOptions.Left, cream);
+            title.fontStyle = FontStyles.Bold;
+            title.characterSpacing = 1.5f;
+            Place(title.rectTransform, BottomLeft, BottomLeft, new Vector2(72f, 250f), new Vector2(820f, 90f));
+            TextMeshProUGUI subtitle = Label("Subtitle", menu, "A rainforest, one tree at a time.", 26f, TextAlignmentOptions.Left, muted);
+            Place(subtitle.rectTransform, BottomLeft, BottomLeft, new Vector2(76f, 210f), new Vector2(700f, 40f));
+
+            Button play = MakeButton("PlayButton", menu, "Play", 32f, out TextMeshProUGUI playLabel);
+            Image playImage = play.GetComponent<Image>();
+            playImage.sprite = rounded;
+            playImage.type = Image.Type.Sliced;
+            playImage.color = new Color(0.84f, 0.68f, 0.32f, 1f);
+            playLabel.color = new Color(0.14f, 0.11f, 0.06f);
+            playLabel.fontStyle = FontStyles.Bold;
+            Place((RectTransform)play.transform, BottomLeft, BottomLeft, new Vector2(72f, 120f), new Vector2(280f, 68f));
+
+            Button quit = MakeButton("QuitButton", menu, "Quit", 24f, out TextMeshProUGUI quitLabel);
+            Image quitImage = quit.GetComponent<Image>();
+            quitImage.sprite = rounded;
+            quitImage.type = Image.Type.Sliced;
+            quitImage.color = new Color(0.10f, 0.14f, 0.11f, 0.92f);
+            quitLabel.color = cream;
+            Place((RectTransform)quit.transform, BottomLeft, BottomLeft, new Vector2(72f, 48f), new Vector2(160f, 52f));
+
+            RectTransform gameplay = MakeRect("GameplayRoot", canvas);
+            Stretch(gameplay, 0f, 0f, 0f, 0f);
+            CanvasGroup gameplayGroup = gameplay.gameObject.AddComponent<CanvasGroup>();
+            gameplayGroup.alpha = 0f;
+            gameplayGroup.interactable = false;
+            gameplayGroup.blocksRaycasts = false;
+
+            Image crosshairX = Box("Crosshair", gameplay, new Color(1f, 1f, 1f, 0.9f));
+            Place(crosshairX.rectTransform, Mid, Mid, Vector2.zero, new Vector2(18f, 2f));
+            Image crosshairY = Box("CrosshairY", gameplay, new Color(1f, 1f, 1f, 0.9f));
+            Place(crosshairY.rectTransform, Mid, Mid, Vector2.zero, new Vector2(2f, 18f));
+
+            Image cashCard = Box("CashCard", gameplay, card, rounded);
+            cashCard.type = Image.Type.Sliced;
+            Place(cashCard.rectTransform, TopLeft, TopLeft, new Vector2(28f, -24f), new Vector2(460f, 188f));
+            Image cashAccent = Box("Accent", cashCard.transform, gold);
+            Place(cashAccent.rectTransform, TopLeft, TopLeft, new Vector2(18f, -16f), new Vector2(72f, 3f));
+            TextMeshProUGUI cashLabel = Label("CashLabel", cashCard.transform, "CASH", 16f, TextAlignmentOptions.Left, muted);
+            Place(cashLabel.rectTransform, TopLeft, TopLeft, new Vector2(22f, -24f), new Vector2(120f, 24f));
+            TextMeshProUGUI money = Label("MoneyText", cashCard.transform, "$0", 46f, TextAlignmentOptions.Left, gold);
             money.fontStyle = FontStyles.Bold;
-            Place(money.rectTransform, TopLeft, TopLeft, new Vector2(30f, -24f), new Vector2(500f, 70f));
+            Place(money.rectTransform, TopLeft, TopLeft, new Vector2(20f, -48f), new Vector2(400f, 58f));
 
-            TextMeshProUGUI toolName = Label("ActiveToolText", canvas, "Tool", 32f, TextAlignmentOptions.Right);
-            Place(toolName.rectTransform, BottomRight, BottomRight, new Vector2(-30f, 30f), new Vector2(500f, 50f));
+            TextMeshProUGUI level = Label("LevelText", cashCard.transform, "Lv 1", 22f, TextAlignmentOptions.Left, cream);
+            level.fontStyle = FontStyles.Bold;
+            Place(level.rectTransform, TopLeft, TopLeft, new Vector2(22f, -112f), new Vector2(90f, 30f));
+            RectTransform xpBar = Bar("XpBar", cashCard.transform, new Color(0f, 0f, 0f, 0.45f), new Color(0.42f, 0.78f, 0.40f, 1f), out Image xpFill);
+            Place(xpBar, TopLeft, TopLeft, new Vector2(112f, -116f), new Vector2(320f, 16f));
 
-            TextMeshProUGUI toast = Label("SaleToastText", canvas, string.Empty, 40f, TextAlignmentOptions.Center, new Color(0.4f, 1f, 0.45f));
-            Place(toast.rectTransform, TopMid, TopMid, new Vector2(0f, -30f), new Vector2(800f, 60f));
+            TextMeshProUGUI felledLabel = Label("FelledLabel", cashCard.transform, "FELLED", 14f, TextAlignmentOptions.Left, muted);
+            Place(felledLabel.rectTransform, TopLeft, TopLeft, new Vector2(22f, -148f), new Vector2(80f, 22f));
+            TextMeshProUGUI felled = Label("FelledText", cashCard.transform, "0", 22f, TextAlignmentOptions.Left, cream);
+            felled.fontStyle = FontStyles.Bold;
+            Place(felled.rectTransform, TopLeft, TopLeft, new Vector2(100f, -148f), new Vector2(80f, 26f));
+            TextMeshProUGUI logsLabel = Label("LogsLabel", cashCard.transform, "LOGS", 14f, TextAlignmentOptions.Left, muted);
+            Place(logsLabel.rectTransform, TopLeft, TopLeft, new Vector2(190f, -148f), new Vector2(70f, 22f));
+            TextMeshProUGUI logs = Label("LogsText", cashCard.transform, "0", 22f, TextAlignmentOptions.Left, cream);
+            logs.fontStyle = FontStyles.Bold;
+            Place(logs.rectTransform, TopLeft, TopLeft, new Vector2(258f, -148f), new Vector2(80f, 26f));
+            TextMeshProUGUI holding = Label("HoldingText", cashCard.transform, "Log in hand", 16f, TextAlignmentOptions.Right, gold);
+            Place(holding.rectTransform, TopRight, TopRight, new Vector2(-16f, -148f), new Vector2(140f, 24f));
+            holding.gameObject.SetActive(false);
 
-            TextMeshProUGUI hint = Label("ControlsHint", canvas, "WASD move  |  Shift sprint  |  1/2 tools  |  LMB use  |  E pick up/drop  |  RMB toss  |  Tab upgrades", 20f,
-                TextAlignmentOptions.Center, new Color(1f, 1f, 1f, 0.7f));
-            Place(hint.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 12f), new Vector2(1400f, 30f));
+            Image toolCard = Box("ToolCard", gameplay, card, rounded);
+            toolCard.type = Image.Type.Sliced;
+            Place(toolCard.rectTransform, BottomRight, BottomRight, new Vector2(-28f, 28f), new Vector2(360f, 72f));
+            TextMeshProUGUI toolName = Label("ActiveToolText", toolCard.transform, "Tool", 26f, TextAlignmentOptions.Right, cream);
+            toolName.fontStyle = FontStyles.Bold;
+            Place(toolName.rectTransform, Mid, Mid, Vector2.zero, new Vector2(320f, 40f));
 
-            RectTransform prompts = MakeRect("PromptContainer", canvas);
-            Place(prompts, Mid, TopMid, new Vector2(0f, -40f), new Vector2(800f, 90f));
-            TextMeshProUGUI interactPrompt = Label("InteractPromptText", prompts, string.Empty, 28f, TextAlignmentOptions.Center);
-            Place(interactPrompt.rectTransform, TopMid, TopMid, Vector2.zero, new Vector2(800f, 40f));
-            TextMeshProUGUI toolPrompt = Label("ToolActionPromptText", prompts, string.Empty, 28f, TextAlignmentOptions.Center, new Color(1f, 0.85f, 0.25f));
-            Place(toolPrompt.rectTransform, TopMid, TopMid, new Vector2(0f, -44f), new Vector2(800f, 40f));
+            Image staminaCard = Box("StaminaCard", gameplay, card, rounded);
+            staminaCard.type = Image.Type.Sliced;
+            Place(staminaCard.rectTransform, BottomLeft, BottomLeft, new Vector2(28f, 28f), new Vector2(380f, 64f));
+            TextMeshProUGUI staminaLabel = Label("StaminaLabel", staminaCard.transform, "STAMINA", 14f, TextAlignmentOptions.Left, muted);
+            Place(staminaLabel.rectTransform, TopLeft, TopLeft, new Vector2(16f, -8f), new Vector2(140f, 20f));
+            RectTransform staminaBar = Bar("StaminaBar", staminaCard.transform, new Color(0f, 0f, 0f, 0.45f), new Color(0.36f, 0.74f, 0.48f, 1f), out Image staminaFill);
+            Place(staminaBar, BottomLeft, BottomLeft, new Vector2(16f, 12f), new Vector2(348f, 14f));
 
-            RectTransform debarkBar = Bar("DebarkProgressBar", canvas, new Color(0f, 0f, 0f, 0.6f), new Color(0.95f, 0.75f, 0.3f), out Image debarkFill);
-            Place(debarkBar, Mid, Mid, new Vector2(0f, -170f), new Vector2(360f, 30f));
-            TextMeshProUGUI debarkText = Label("DebarkProgressText", debarkBar, "Debarking 0%", 20f, TextAlignmentOptions.Center);
+            Image promptCard = Box("PromptContainer", gameplay, new Color(0.04f, 0.07f, 0.05f, 0.82f), rounded);
+            promptCard.type = Image.Type.Sliced;
+            Place(promptCard.rectTransform, Mid, Mid, new Vector2(0f, 86f), new Vector2(640f, 92f));
+            TextMeshProUGUI interactPrompt = Label("InteractPromptText", promptCard.transform, string.Empty, 26f, TextAlignmentOptions.Center, cream);
+            Place(interactPrompt.rectTransform, TopMid, TopMid, new Vector2(0f, -12f), new Vector2(600f, 34f));
+            TextMeshProUGUI toolPrompt = Label("ToolActionPromptText", promptCard.transform, string.Empty, 22f, TextAlignmentOptions.Center, gold);
+            Place(toolPrompt.rectTransform, TopMid, TopMid, new Vector2(0f, -48f), new Vector2(600f, 32f));
+            promptCard.gameObject.SetActive(false);
+
+            RectTransform debarkBar = Bar("DebarkProgressBar", gameplay, new Color(0.04f, 0.07f, 0.05f, 0.82f), new Color(0.95f, 0.75f, 0.3f, 1f), out Image debarkFill);
+            Place(debarkBar, Mid, Mid, new Vector2(0f, -150f), new Vector2(360f, 28f));
+            TextMeshProUGUI debarkText = Label("DebarkProgressText", debarkBar, "Debarking 0%", 18f, TextAlignmentOptions.Center, cream);
             Stretch(debarkText.rectTransform, 0f, 0f, 0f, 0f);
+            debarkBar.gameObject.SetActive(false);
 
-            RectTransform staminaBar = Bar("StaminaBar", canvas, new Color(0f, 0f, 0f, 0.6f), new Color(0.3f, 0.8f, 0.4f), out Image staminaFill);
-            Place(staminaBar, BottomLeft, BottomLeft, new Vector2(30f, 30f), new Vector2(320f, 18f));
+            Image toastCard = Box("SaleToast", gameplay, card, rounded);
+            toastCard.type = Image.Type.Sliced;
+            Place(toastCard.rectTransform, TopMid, TopMid, new Vector2(0f, -28f), new Vector2(520f, 64f));
+            CanvasGroup toastGroup = toastCard.gameObject.AddComponent<CanvasGroup>();
+            toastGroup.blocksRaycasts = false;
+            toastGroup.interactable = false;
+            TextMeshProUGUI toast = Label("SaleToastText", toastCard.transform, string.Empty, 30f, TextAlignmentOptions.Center, gold);
+            toast.fontStyle = FontStyles.Bold;
+            Stretch(toast.rectTransform, 12f, 8f, 12f, 8f);
+            toastCard.gameObject.SetActive(false);
 
-            Image panel = Box("UpgradeMenuPanel", canvas, new Color(0.05f, 0.08f, 0.06f, 0.94f), UiSprite());
+            Image noticeCard = Box("Notice", gameplay, card, rounded);
+            noticeCard.type = Image.Type.Sliced;
+            Place(noticeCard.rectTransform, TopMid, TopMid, new Vector2(0f, -104f), new Vector2(720f, 52f));
+            CanvasGroup noticeGroup = noticeCard.gameObject.AddComponent<CanvasGroup>();
+            noticeGroup.blocksRaycasts = false;
+            noticeGroup.interactable = false;
+            TextMeshProUGUI notice = Label("NoticeText", noticeCard.transform, string.Empty, 22f, TextAlignmentOptions.Center, cream);
+            Stretch(notice.rectTransform, 16f, 6f, 16f, 6f);
+            noticeCard.gameObject.SetActive(false);
+
+            TextMeshProUGUI hint = Label("ControlsHint", gameplay, "WASD move    Shift sprint    1/2 tools    LMB use    E carry    RMB toss    Tab upgrades", 16f,
+                TextAlignmentOptions.Center, new Color(0.93f, 0.95f, 0.90f, 0.45f));
+            Place(hint.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 8f), new Vector2(1200f, 24f));
+
+            Image panel = Box("UpgradeMenuPanel", gameplay, new Color(0.04f, 0.07f, 0.05f, 0.96f), rounded);
             panel.type = Image.Type.Sliced;
             panel.raycastTarget = true;
-            Place(panel.rectTransform, Mid, Mid, Vector2.zero, new Vector2(920f, 660f));
-            TextMeshProUGUI panelTitle = Label("Title", panel.transform, "Upgrades", 40f, TextAlignmentOptions.Left);
-            Place(panelTitle.rectTransform, TopLeft, TopLeft, new Vector2(24f, -18f), new Vector2(400f, 50f));
-            TextMeshProUGUI balance = Label("BalanceText", panel.transform, "$0", 32f, TextAlignmentOptions.Right, new Color(0.4f, 1f, 0.45f));
-            Place(balance.rectTransform, TopRight, TopRight, new Vector2(-100f, -24f), new Vector2(300f, 40f));
-            Button close = MakeButton("CloseButton", panel.transform, "X", 28f, out TextMeshProUGUI _);
-            Place((RectTransform)close.transform, TopRight, TopRight, new Vector2(-20f, -20f), new Vector2(60f, 50f));
+            Place(panel.rectTransform, Mid, Mid, Vector2.zero, new Vector2(960f, 700f));
+            Image panelAccent = Box("Accent", panel.transform, gold);
+            Place(panelAccent.rectTransform, TopLeft, TopLeft, new Vector2(28f, -22f), new Vector2(84f, 4f));
+            TextMeshProUGUI panelTitle = Label("Title", panel.transform, "Camp Upgrades", 40f, TextAlignmentOptions.Left, cream);
+            panelTitle.fontStyle = FontStyles.Bold;
+            Place(panelTitle.rectTransform, TopLeft, TopLeft, new Vector2(28f, -32f), new Vector2(460f, 52f));
+            TextMeshProUGUI balance = Label("BalanceText", panel.transform, "$0", 30f, TextAlignmentOptions.Right, gold);
+            balance.fontStyle = FontStyles.Bold;
+            Place(balance.rectTransform, TopRight, TopRight, new Vector2(-108f, -36f), new Vector2(280f, 40f));
+            Button close = MakeButton("CloseButton", panel.transform, "X", 28f, out TextMeshProUGUI closeLabel);
+            Image closeImage = close.GetComponent<Image>();
+            closeImage.sprite = rounded;
+            closeImage.type = Image.Type.Sliced;
+            closeImage.color = new Color(0.16f, 0.20f, 0.16f, 1f);
+            closeLabel.color = cream;
+            Place((RectTransform)close.transform, TopRight, TopRight, new Vector2(-22f, -22f), new Vector2(64f, 52f));
 
             RectTransform rows = MakeRect("RowsContainer", panel.transform);
-            Stretch(rows, 24f, 24f, 24f, 100f);
+            Stretch(rows, 28f, 28f, 28f, 112f);
             VerticalLayoutGroup layout = rows.gameObject.AddComponent<VerticalLayoutGroup>();
-            layout.spacing = 10f;
+            layout.spacing = 12f;
             layout.childControlWidth = true;
             layout.childControlHeight = true;
             layout.childForceExpandWidth = true;
@@ -788,8 +924,8 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "carryController", carry);
                 Set(so, "moneyText", money);
                 Set(so, "activeToolNameText", toolName);
-                Set(so, "crosshairImage", crosshair);
-                Set(so, "promptContainer", prompts.gameObject);
+                Set(so, "crosshairImage", crosshairX);
+                Set(so, "promptContainer", promptCard.gameObject);
                 Set(so, "interactPromptText", interactPrompt);
                 Set(so, "toolActionPromptText", toolPrompt);
                 Set(so, "debarkProgressContainer", debarkBar.gameObject);
@@ -797,10 +933,35 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "debarkProgressText", debarkText);
                 Set(so, "staminaFillImage", staminaFill);
                 Set(so, "saleToastText", toast);
+                Set(so, "saleToastGroup", toastGroup);
+                Set(so, "gameManager", gameManager);
+                Set(so, "forestZones", forest);
+                Set(so, "levelText", level);
+                Set(so, "xpFillImage", xpFill);
+                Set(so, "felledText", felled);
+                Set(so, "logsText", logs);
+                Set(so, "holdingText", holding);
+                Set(so, "noticeText", notice);
+                Set(so, "noticeGroup", noticeGroup);
             });
 
-            UpgradeMenuUI menu = canvasObject.AddComponent<UpgradeMenuUI>();
-            Apply(menu, so =>
+            RainforestIntro intro = canvasObject.AddComponent<RainforestIntro>();
+            Apply(intro, so =>
+            {
+                Set(so, "playerController", controller);
+                Set(so, "cameraRestParent", cameraRest);
+                Set(so, "viewCamera", viewCamera);
+                Set(so, "terrain", JungleEnvironmentBuilder.ActiveTerrain);
+                Set(so, "menuRoot", menu.gameObject);
+                Set(so, "playButtonRect", (RectTransform)play.transform);
+                Set(so, "playButton", play);
+                Set(so, "quitButton", quit);
+                Set(so, "gameplayGroup", gameplayGroup);
+                Set(so, "flyDuration", 2.6f);
+            });
+
+            UpgradeMenuUI menuUi = canvasObject.AddComponent<UpgradeMenuUI>();
+            Apply(menuUi, so =>
             {
                 Set(so, "upgradeManager", upgrades);
                 Set(so, "economyManager", economy);
@@ -810,6 +971,7 @@ namespace DeforestTheForest.EditorTools
                 Set(so, "rowPrefab", rowPrefab);
                 Set(so, "balanceText", balance);
                 Set(so, "closeButton", close);
+                Set(so, "rainforestIntro", intro);
             });
 
             panel.gameObject.SetActive(false);
