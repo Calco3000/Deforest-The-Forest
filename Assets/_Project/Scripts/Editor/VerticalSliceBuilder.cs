@@ -665,12 +665,12 @@ namespace DeforestTheForest.EditorTools
             GameObject cameraObject = new GameObject("Main Camera");
             cameraObject.tag = "MainCamera";
             cameraObject.transform.SetParent(shake, false);
-            cameraObject.transform.localPosition = new Vector3(0.42f, 0.22f, -2.55f);
-            cameraObject.transform.localRotation = Quaternion.Euler(12f, 0f, 0f);
+            cameraObject.transform.localPosition = new Vector3(0f, 0.06f, 0.02f);
+            cameraObject.transform.localRotation = Quaternion.identity;
             Camera camera = cameraObject.AddComponent<Camera>();
             viewCamera = camera;
             cameraRest = shake;
-            camera.nearClipPlane = 0.05f;
+            camera.nearClipPlane = 0.12f;
             camera.farClipPlane = 1600f;
             cameraObject.AddComponent<AudioListener>();
 

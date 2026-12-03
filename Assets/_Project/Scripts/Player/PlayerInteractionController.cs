@@ -46,9 +46,7 @@ namespace DeforestTheForest.Player
             }
 
             Vector3 aim = cameraTransform.forward;
-            Vector3 origin = playerController != null
-                ? playerController.transform.position + Vector3.up * 1.35f + aim * 0.45f
-                : cameraTransform.position;
+            Vector3 origin = cameraTransform.position;
             Ray ray = new Ray(origin, aim);
             if (!Physics.Raycast(ray, out RaycastHit hit, interactRange, interactionLayerMask, QueryTriggerInteraction.Ignore))
             {

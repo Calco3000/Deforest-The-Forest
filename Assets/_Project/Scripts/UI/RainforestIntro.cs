@@ -30,8 +30,8 @@ namespace DeforestTheForest.UI
         [SerializeField] private float flyDuration = 2.6f;
         [SerializeField] private float hudFadeDuration = 0.7f;
         [SerializeField] private Vector2 campCenter = new Vector2(3f, -6f);
-        [SerializeField] private Vector3 gameplayCameraLocalPosition = new Vector3(0.42f, 0.22f, -2.55f);
-        [SerializeField] private Vector3 gameplayCameraLocalEuler = new Vector3(12f, 0f, 0f);
+        [SerializeField] private Vector3 gameplayCameraLocalPosition = new Vector3(0f, 0.06f, 0.02f);
+        [SerializeField] private Vector3 gameplayCameraLocalEuler = Vector3.zero;
 
         private Phase _phase = Phase.Menu;
         private float _orbitAngle = 28f;
@@ -48,6 +48,13 @@ namespace DeforestTheForest.UI
             if (quitButton != null)
             {
                 quitButton.onClick.AddListener(QuitGame);
+            }
+
+            gameplayCameraLocalPosition = new Vector3(0f, 0.06f, 0.02f);
+            gameplayCameraLocalEuler = Vector3.zero;
+            if (viewCamera != null)
+            {
+                viewCamera.nearClipPlane = 0.12f;
             }
 
             if (gameplayGroup != null)
@@ -152,6 +159,10 @@ namespace DeforestTheForest.UI
             cam.SetParent(cameraRestParent, false);
             cam.localPosition = gameplayCameraLocalPosition;
             cam.localRotation = Quaternion.Euler(gameplayCameraLocalEuler);
+            if (viewCamera != null)
+            {
+                viewCamera.nearClipPlane = 0.12f;
+            }
 
             _phase = Phase.Done;
             if (playerController != null)
